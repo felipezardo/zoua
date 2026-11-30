@@ -6,8 +6,8 @@ var state = mesa.jornada;            // mapa.js lê e grava as marcas aqui
 function aplicar() {}                // mapa.js estende esta função
 (() => {
   const raiz = $('#v-jornada');
-  raiz.innerHTML = `<div class="ficha jornada" id="jornada-gm"><p class="nota jor-nota">Esta Jornada é compartilhada: o que você ou os jogadores escreverem e marcarem aparece para todos na sala. Fica salva na mesa para a próxima sessão. Use o olho no mapa para ver a sua versão (os jogadores sempre veem o mapa deles).</p>
-    <div class="acoes jor-acoes"><button type="button" data-acao="salvar-mesa" title="Baixa um arquivo com tudo: Jornada, Companhia, adversários, cena e combate">Salvar a mesa inteira (arquivo)</button><button type="button" class="sec" data-acao="carregar-mesa">Carregar mesa salva</button></div>${Jornada.html()}</div>`;
+  raiz.innerHTML = `<div class="ficha jornada" id="jornada-gm">${Jornada.html(`<p class="nota jor-nota">Esta Jornada é compartilhada: o que você ou os jogadores escreverem e marcarem aparece para todos na sala. Fica salva na mesa para a próxima sessão. Use o olho no mapa para ver a sua versão (os jogadores sempre veem o mapa deles).</p>
+    <div class="acoes jor-acoes jor-mesa"><button type="button" data-acao="salvar-mesa" title="Baixa um arquivo com tudo: Jornada, Companhia, adversários, cena e combate">Salvar a mesa inteira (arquivo)</button><button type="button" class="sec" data-acao="carregar-mesa">Carregar mesa salva</button></div>`)}</div>`;
   Jornada.pintar(raiz, state);
   const salvarOrig = window.salvar;
   Jornada.ligar({ papel: 'gm', src: () => mesa.jornada, raiz: '#v-jornada', gravar: () => salvarOrig() });

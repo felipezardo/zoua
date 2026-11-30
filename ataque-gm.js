@@ -16,6 +16,12 @@
   RedeUI.on('ataque-pedir', (env) => {
     const d = env.d || {}; if (!d.rid) return; const [tok, adv] = advDoToken(d.tokenId);
     if (!adv || adv.res <= 0) return nega(env.de, d.rid, 'Esse adversário não pode ser atacado agora.');
+    // postura: Retaguarda só ataca à distância; as três posições corpo a corpo não usam armas à distância (só durante o combate)
+    const heroi = Object.values(mesa.herois).find((h) => String(h.nome).trim() === String(d.heroi || '').trim());
+    if (heroi && mesa.combate && mesa.combate.ativo && heroi.postura) {
+      if (heroi.postura === 'retag' && !d.dist) return nega(env.de, d.rid, 'Na Retaguarda só se ataca com armas à distância.');
+      if (heroi.postura !== 'retag' && d.dist) return nega(env.de, d.rid, 'Em posição corpo a corpo não se ataca com arma à distância: só da Retaguarda.');
+    }
     const b = base(adv); pend.set(d.rid, { de: env.de, d, adv, tok, bloqueio: Number(b.bloqueio) || 0 }); pintar();
     RedeUI.aviso(`${d.heroi} pede para atacar ${adv.nome}.`);
   });
@@ -38,6 +44,9 @@
       if (g.protecao) txt += g.protecao.ok ? ` Golpe Perfurante: a Proteção de ${adv.nome} (${g.protecao.total} contra ${g.protecao.fer}) resiste.` : ` Golpe Perfurante: a Proteção de ${adv.nome} (${g.protecao.total} contra ${g.protecao.fer}) falha. Ferimento ${adv.feridas}/${adv.poder}.`;
       else if (r.perf && isNaN(rating)) txt += ' Golpe Perfurante, mas a arma não tem valor de Ferimento.';
       if (g.fora) txt += ` ${adv.nome} está fora de combate.`;
+      const heroi = Object.values(mesa.herois).find((h) => String(h.nome).trim() === String(r.heroi || '').trim());
+      if (Number(r.defender) > 0 && heroi) { heroi.bloqExtra = Math.max(heroi.bloqExtra || 0, Number(r.defender)); txt += ` ${r.heroi} usa Defender: Bloqueio +${r.defender} até o fim da rodada.`; }
+      if (r.pancada && !g.fora) { if (Number(r.forca) > Number(adv.nivel)) { adv.penDado = 1; txt += ` Pancada de Escudo: ${adv.nome} perde 1 dado até o fim da rodada.`; } else txt += ` Pancada de Escudo sem efeito: FORÇA ${r.forca} não supera o nível ${adv.nivel} de ${adv.nome}.`; }
     }
     registrar(txt); render(); CenaGM.sincronizar(true); RedeUI.aviso(txt); Rede.enviar('ataque-aplicado', { texto: txt });
   });

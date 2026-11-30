@@ -7,8 +7,10 @@
   const CHAVES = ['j_ano', 'j_estacao', 'j_de', 'j_destino', 'j_dias', ...L7.flatMap((i) => [`c${i}_nome`, `c${i}_papel`, `c${i}_fad`, `p${i}_nome`, `p${i}_vigor`]), 'diario', ...E6.flatMap((n) => [`e${n}_alvo`, `e${n}_evento`, `e${n}_res`]), 'mapa_eriador'];
   const caixas = (k, n) => `<span class="pontos caixas" data-k="${k}">` + Array.from({ length: n }, (_, i) => `<button type="button" data-v="${i + 1}" aria-label="Fadiga ${i + 1}"></button>`).join('') + '</span>';
   const campo = (rot, k, extra = '') => `<label class="campo">${rot}<input data-k="${k}" ${extra}></label>`;
-  const html = () => `
+  const html = (depoisDoTitulo = '') => `
   <header class="topo"><h2 class="titulo-pagina">Jornada</h2></header>
+  ${depoisDoTitulo}
+  <div class="jor-acoes"><button type="button" data-jor="imprimir" title="Abre a impressão só com a Jornada (A4 deitado); escolha \"Salvar como PDF\" para guardar">Imprimir ou salvar em PDF</button></div>
   <div class="jor-cima">
     <section><h3>Registro de Jornada</h3>${campo('Ano', 'j_ano')}${campo('Estação', 'j_estacao')}${campo('Jornada de', 'j_de')}${campo('Destino', 'j_destino')}${campo('Dias de viagem', 'j_dias', 'type="number" min="0"')}</section>
     <section><h3>A Companhia</h3><div class="comp-cab"><span>Nome</span><span>Papel de Jornada</span><span>Fadiga de Viagem</span></div>
@@ -71,5 +73,17 @@
       else { S.pediu = false; S.pronto = cfg.papel === 'gm'; }
     });
   }
-  window.Jornada = { CHAVES, html, pegar, vazia, pintar, ligar, agendar, compartilhada: () => S.shared, conectada: () => !!(S.pronto && window.Rede && Rede.conectado()) };
+  // Impressão: esconde tudo que não é a Jornada (e restaura depois). Devolve a função que desfaz.
+  function prepararImpressao(el) {
+    const marcados = []; let n = el;
+    while (n && n !== document.body) { const p = n.parentElement; if (p) [...p.children].forEach((s) => { if (s !== n && !s.matches('script,style,link')) { s.setAttribute('data-imp-oculto', ''); marcados.push(s); } }); n = p; }
+    el.classList.add('alvo-imp');
+    return () => { marcados.forEach((s) => s.removeAttribute('data-imp-oculto')); el.classList.remove('alvo-imp'); };
+  }
+  function imprimir(el) {
+    if (!el) return; const desfazer = prepararImpressao(el), titulo = document.title; document.title = 'Registro de Jornada';
+    const fim = () => { desfazer(); document.title = titulo; removeEventListener('afterprint', fim); }; addEventListener('afterprint', fim); setTimeout(() => { if (window.mapaAjustarTudo) window.mapaAjustarTudo(); setTimeout(() => window.print(), 80); }, 260);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-jor="imprimir"]'); if (b) imprimir(b.closest('.jornada, #vista-jornada')); });
+  window.Jornada = { prepararImpressao, imprimir, CHAVES, html, pegar, vazia, pintar, ligar, agendar, compartilhada: () => S.shared, conectada: () => !!(S.pronto && window.Rede && Rede.conectado()) };
 })();

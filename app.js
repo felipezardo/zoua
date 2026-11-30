@@ -491,7 +491,7 @@ $('#r-rolar').onclick = () => {
   if (rolCtx.tipo === 'ataque' && ok && rolCtx.arma) {
     const a = rolCtx.arma, mi = tem('maos'), pesado = (num('forca_nivel') || 0) + (mi ? 1 : 0) + (a.duas ? 1 : 0), IC = icoSucesso();
     const maos = a.duas ? ' (já inclui +1 por usar duas mãos)' : a.m === 12 ? ' (+1 se empunhar com duas mãos)' : '';
-    const perf = !olho && a.n !== 'Desarmado' && (runa || fac >= (a.afiada ? 9 : 10)); rolCtx.atq = { pesado, perf };
+    const perf = !olho && a.n !== 'Desarmado' && (runa || fac >= (a.afiada ? 9 : 10)); rolCtx.atq = { pesado, perf, escudo: !!itemDefesa('escudo', ESCUDOS), forca: num('forca_nivel') || 0 };
     const ch = [{ html: `Perda de Resistência: <b>${a.d}</b>` }];
     if (icones) ch.push({ html: `${icones} ${IC}: Golpe Pesado +${pesado} por ícone${maos}` });
     if (perf) ch.push({ alerta: true, html: `Golpe Perfurante! PROTEÇÃO contra Ferimento <b>${a.f}</b>` });

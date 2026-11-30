@@ -13,13 +13,15 @@
     const a = mesa.advs.find((x) => x.id === t.ref); if (!a) return null;
     return { id: t.id, tp: 'a', ref: t.ref, nome: a.nome, x: t.x, y: t.y, esc: t.esc || 1, img: a.img || ((Arte.adv(a.baseId, a.categoria) || {}).rosto || ''), cor: a.cor, pct: a.resMax ? Math.round(a.res / a.resMax * 100) : null, res: a.res, resMax: a.resMax, fora: a.res <= 0, badges: a.feridas ? ['F'] : [], estados: [], oculto: !!t.oculto };
   }
-  const tokensGM = () => C().tokens.map(resolver).filter(Boolean);
+  // número de iniciativa no token (só com o combate em andamento): a ordem de resolução da Mesa
+  const tokensGM = () => { const om = {}; if (mesa.combate && mesa.combate.ativo) ordemCombate().forEach(([tp, e], i) => { om[tp + ':' + e.id] = i + 1; }); return C().tokens.map(resolver).filter(Boolean).map((t) => { const e = entidade(t.tp, t.ref); return { ...t, ord: om[t.tp + ':' + t.ref] || 0, agiu: !!(e && e.agiu) }; }); };
   const fundoLocal = () => { const f = C().fundo; return !f || f.tipo === 'nenhum' ? null : f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo } : { tipo: 'imagem', src: f.src, w: f.w, h: f.h }; };
 
   // ---------- estrutura ----------
   function montar() {
     $('#v-cenas').innerHTML = `<header class="mesa-topo"><h2>Cenas</h2><div class="acoes"><button type="button" id="cena-proj" aria-pressed="false">Mostrar cena</button></div></header>
       <section class="cena-fila" aria-label="Imagens da cena"><div class="fila-topo"><h3>Imagens</h3><div class="mus-add fila-add"><label class="btn-arq">Adicionar imagens<input type="file" id="bib-arq" accept="image/*" multiple hidden></label><input id="fila-link" placeholder="…ou cole o link de uma imagem" autocomplete="off"><button type="button" id="fila-add-link">Adicionar link</button></div></div><p class="nota">Clique numa imagem para mostrá-la aos jogadores na hora, com a mesma vista que você está usando. (Os mapas de Eriador ficam na aba Jornada.)</p><div id="fila-grade" class="bib-grade fila" role="list"></div></section>
+      <section class="cena-fila salvas" aria-label="Cenas salvas"><div class="fila-topo"><h3>Cenas salvas</h3><div class="mus-add"><button type="button" id="cs-salvar">Salvar a cena atual</button></div></div><p class="nota">Guarda o fundo, os tokens e os desenhos de agora para abrir depois com um clique (se a cena estiver sendo mostrada, os jogadores já veem a nova).</p><ul id="cs-lista" class="mus-faixas"></ul></section>
       <section class="cena-fila trilha" aria-label="Trilha sonora"><div class="fila-topo"><h3>Trilha sonora</h3></div><div id="cena-trilha-corpo"></div></section>
       <div class="cena-barra"><label class="cond-lbl" id="cena-encaixar-l" hidden><input type="checkbox" id="cena-encaixar"> Encaixar nos hexágonos</label><label class="cond-lbl"><input type="checkbox" id="cena-vida"> Mostrar a vida dos adversários</label><label class="cond-lbl"><input type="checkbox" id="cena-mover-livre"> Jogadores movem o próprio token</label>
         <label class="campo cena-tit">Título<input id="cena-titulo-in" autocomplete="off"></label></div>
@@ -31,7 +33,7 @@
       aoTraco: (t) => { const c = C(); c.desenhos = (c.desenhos || []).concat([t]).slice(-250); salvar(); sincronizar(true); },
       aoApagar: (ids) => { const c = C(); c.desenhos = (c.desenhos || []).filter((t) => !ids.includes(t.id)); salvar(); sincronizar(true); },
       aoVista: () => { if (C().aoVivo) { clearTimeout(tVista); tVista = setTimeout(() => sincronizar(), 250); } } });
-    reidratarFundo(); visor.definirTracos(C().desenhos || []); montarFerramentas(); Palco.ligar($('#cena-visor-gm'), visor, { chave: 'gm', grade: $('#v-cenas .cena-grade') });
+    reidratarFundo(); visor.definirTracos(C().desenhos || []); montarFerramentas(); renderSalvas(); Palco.ligar($('#cena-visor-gm'), visor, { chave: 'gm', grade: $('#v-cenas .cena-grade') });
     RedeUI.montarFeed($('#cena-feed-gm'));
     atualizar(); carregarBib(); if (window.desenharMusica) desenharMusica();
   }
@@ -90,6 +92,32 @@
     const f = C().fundo; if (!f || f.tipo !== 'imagem' || f.src || !f.lib || !window.Biblioteca) return;
     Biblioteca.obter(f.lib).then((it) => { if (it && C().fundo === f) { f.src = it.src; atualizar(); } else if (!it && C().fundo === f) { C().fundo = { tipo: 'nenhum' }; salvar(); atualizar(); RedeUI.aviso('A imagem de fundo da cena não está mais na biblioteca deste navegador.'); } }).catch(() => {});
   }
+
+  // ---------- cenas salvas: preparar antes da sessão e abrir com um clique ----------
+  const clonar = (o) => JSON.parse(JSON.stringify(o));
+  const fundoSemSrc = (f) => { const c = clonar(f || { tipo: 'nenhum' }); if (c.tipo === 'imagem' && c.lib) delete c.src; return c; };
+  const salvaDe = (id) => (mesa.cenas || []).find((x) => x.id === id);
+  function instantaneo(idAntigo) { const c = C(); return { id: idAntigo || 's' + Math.random().toString(36).slice(2, 8), titulo: c.titulo || 'Cena', fundo: fundoSemSrc(c.fundo), tokens: clonar(c.tokens), desenhos: clonar(c.desenhos || []), atualizada: Date.now() }; }
+  function renderSalvas() {
+    const ul = $('#cs-lista'); if (!ul) return; const l = mesa.cenas || [];
+    ul.innerHTML = l.length ? l.map((s) => `<li class="mus-faixa"><button type="button" class="mus-play" data-cs="abrir" data-id="${esc2(s.id)}" aria-label="Abrir a cena ${esc2(s.titulo)}">▶</button><span class="mus-nome">${esc2(s.titulo)}</span><small>${s.tokens.length} token${s.tokens.length === 1 ? '' : 's'}${(s.desenhos || []).length ? ' · desenhos' : ''}${s.fundo && s.fundo.tipo === 'imagem' ? ' · imagem' : ''}</small><button type="button" class="mini-b" data-cs="atualizar" data-id="${esc2(s.id)}" title="Substituir esta cena guardada pela cena atual">Atualizar</button><button type="button" class="mus-x" data-cs="excluir" data-id="${esc2(s.id)}" aria-label="Excluir a cena ${esc2(s.titulo)}">×</button></li>`).join('') : '<li class="nota">Nenhuma cena salva ainda. Monte uma cena, dê um nome em "Título" e use "Salvar a cena atual".</li>';
+  }
+  async function abrirSalva(id) {
+    const s = salvaDe(id); if (!s) return; const c = C(), f = clonar(s.fundo);
+    if (f.tipo === 'imagem' && !f.src && f.lib) { const it = window.Biblioteca ? await Biblioteca.obter(f.lib).catch(() => null) : null; if (it) f.src = it.src; else { f.tipo = 'nenhum'; delete f.lib; RedeUI.aviso('A imagem desta cena não está mais na biblioteca; ela abre sem fundo.'); } }
+    c.id = 'c' + Math.random().toString(36).slice(2, 7); c.titulo = s.titulo; c.fundo = f; c.tokens = clonar(s.tokens).filter((t) => entidade(t.tp, t.ref)); c.desenhos = clonar(s.desenhos || []);
+    visor.definirTracos(c.desenhos); salvar(); atualizar();
+    if (c.ativa && redeOn()) mostrar(); else if (c.ativa) RedeUI.aviso('Cena aberta. Conecte-se a uma sala para os jogadores verem.');
+    RedeUI.aviso('Cena aberta: ' + s.titulo);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cs]'); if (!b && e.target.id !== 'cs-salvar') return;
+    if (e.target.id === 'cs-salvar') { (mesa.cenas = mesa.cenas || []).unshift(instantaneo()); mesa.cenas = mesa.cenas.slice(0, 60); salvar(); renderSalvas(); return RedeUI.aviso('Cena salva: ' + C().titulo); }
+    const id = b.dataset.id, k = b.dataset.cs;
+    if (k === 'abrir') abrirSalva(id);
+    else if (k === 'atualizar') { const i = mesa.cenas.findIndex((x) => x.id === id); if (i >= 0) { mesa.cenas[i] = instantaneo(id); salvar(); renderSalvas(); RedeUI.aviso('Cena guardada atualizada.'); } }
+    else if (k === 'excluir') { const s = salvaDe(id); if (s) confirmar('Excluir a cena salva?', `"${s.titulo}" some da lista (a cena em uso não muda).`, () => { mesa.cenas = mesa.cenas.filter((x) => x.id !== id); salvar(); renderSalvas(); }, 'Excluir'); }
+  });
 
   // ---------- ferramentas sobre a cena: mover, desenhar, apagar ----------
   const CORES = [['#b3322c', 'Vermelho'], ['#2a1c14', 'Tinta escura'], ['#f2e9d4', 'Papel'], ['#b08a45', 'Ouro velho']];
@@ -167,8 +195,10 @@
   function dadosCena() {
     const c = C(), f = c.fundo;
     const fundo = !f || f.tipo === 'nenhum' ? null : f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo } : { tipo: 'imagem', key: chaveImg(f.src), w: f.w, h: f.h };
-    const tokens = tokensGM().filter((t) => !t.oculto).map((t) => { const vida = t.tp === 'h' || c.mostrarVida; return { id: t.id, tp: t.tp, nome: t.nome, x: t.x, y: t.y, esc: t.esc, cor: t.cor, k: chaveImg(t.img), pct: vida ? t.pct : null, res: vida ? t.res : null, resMax: vida ? t.resMax : null, fora: t.fora, badges: t.tp === 'h' ? t.badges : [], estados: t.tp === 'h' ? t.estados : [] }; });
     const cb = mesa.combate, escondidos = new Set(c.tokens.filter((t) => t.tp === 'a' && t.oculto).map((t) => t.ref));
+    // a ordem que os jogadores veem não inclui adversários escondidos ou ainda na reserva; o número no token segue essa mesma ordem
+    const visiveis = cb.ativo ? [...LANES.flatMap(([id]) => Object.values(mesa.herois).filter((h) => (h.postura || '') === id).map((h) => ['h', h])), ...mesa.advs.filter((a) => a.zona !== 'reserva' && !escondidos.has(a.id)).map((a) => ['a', a])] : [], posicao = new Map(visiveis.map(([tp, e], i) => [tp + ':' + e.id, i + 1]));
+    const tokens = tokensGM().filter((t) => !t.oculto).map((t) => { const vida = t.tp === 'h' || c.mostrarVida; return { id: t.id, tp: t.tp, nome: t.nome, x: t.x, y: t.y, esc: t.esc, cor: t.cor, k: chaveImg(t.img), pct: vida ? t.pct : null, res: vida ? t.res : null, resMax: vida ? t.resMax : null, fora: t.fora, badges: t.tp === 'h' ? t.badges : [], estados: t.tp === 'h' ? t.estados : [], ord: posicao.get(t.tp + ':' + t.ref) || 0, agiu: t.agiu }; });
     const ordem = cb.ativo ? [...LANES.flatMap(([id]) => Object.values(mesa.herois).filter((h) => (h.postura || '') === id).map((h) => ({ nome: h.nome, tp: 'h', agiu: h.agiu, fora: h.res <= 0 }))), ...mesa.advs.filter((a) => a.zona !== 'reserva' && !escondidos.has(a.id)).map((a) => ({ nome: a.nome, tp: 'a', agiu: a.agiu, fora: a.res <= 0 }))] : [];
     return { id: c.id, titulo: c.titulo, fundo, tokens, desenhos: c.desenhos || [], moverLivre: !!c.moverLivre, encaixar: !!c.encaixar, combate: { ativo: cb.ativo, rodada: cb.rodada, fase: cb.fase, ordem }, vista: c.aoVivo && visor ? visor.vista() : null };
   }
@@ -205,5 +235,5 @@
   const renderOriginal = render;
   render = function () { renderOriginal(); atualizar(); sincronizar(); };
   montar();
-  window.CenaGM = { get visor() { return visor; }, sincronizar, C };
+  window.CenaGM = { get visor() { return visor; }, sincronizar, C, atualizar };
 })();

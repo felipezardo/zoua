@@ -135,6 +135,12 @@
     (U.aoMensagem[env.t] || []).forEach((f) => f(env));
   });
   U.on = (t, f) => { (U.aoMensagem[t] = U.aoMensagem[t] || []).push(f); };
+  // Limpeza automática: se o Historiador conecta e não há ninguém na sala, o que sobrou da sessão anterior (imagens, áudios, mensagens) é apagado do banco
+  if (papel === 'gm') {
+    let agendado = false; const limparSeVazia = () => { if (window.Nuvem && Rede.conectado() && Rede.presentes.size === 0) Nuvem.limpar(Rede.sala); };
+    Rede.on('estado', () => { if (Rede.conectado() && !agendado) { agendado = true; setTimeout(limparSeVazia, 6000); } else if (!Rede.conectado()) agendado = false; });
+    addEventListener('pagehide', limparSeVazia); // melhor esforço ao fechar a aba sem encerrar a sala
+  }
   atualizarBotao();
 
   // ---------- entrada automática (link com #sala=CÓDIGO ou sala anterior) ----------

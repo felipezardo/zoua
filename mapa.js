@@ -138,6 +138,7 @@
     desenhar();
   }
   new ResizeObserver(ajustarTamanho).observe(area);
+  window.mapaAjustarTudo = () => { ajustarTamanho(); ajustar(); }; // usado na impressão: mostra o mapa inteiro no tamanho do papel
 
   // ---------- interação ----------
   const ponteiros = new Map(); let toque = null, pinca = null;

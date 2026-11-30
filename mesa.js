@@ -12,7 +12,7 @@ const sinal = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
 
 // ---------- estado e salvamento ----------
 const CHAVE = 'um-anel-mesa-v1';
-const vazio = () => ({ v: 1, herois: {}, advs: [], custom: [], jornada: {}, cena: { id: 'c' + Math.random().toString(36).slice(2, 7), ativa: false, titulo: 'Cena', fundo: { tipo: 'nenhum' }, tokens: [], encaixar: true, mostrarVida: false, aoVivo: false }, combate: { ativo: false, rodada: 0, fase: 'posicao', saraivada: true }, log: [] });
+const vazio = () => ({ v: 1, herois: {}, advs: [], custom: [], jornada: {}, cenas: [], cena: { id: 'c' + Math.random().toString(36).slice(2, 7), ativa: false, titulo: 'Cena', fundo: { tipo: 'nenhum' }, tokens: [], encaixar: true, mostrarVida: false, aoVivo: false }, combate: { ativo: false, rodada: 0, fase: 'posicao', saraivada: true }, log: [] });
 // Os mapas de Eriador moram na Jornada; as Cenas começam sem fundo (mesas antigas que usavam o mapa também)
 const semMapaPadrao = (m) => { if (m.cena && m.cena.fundo && m.cena.fundo.tipo === 'mapa') m.cena.fundo = { tipo: 'nenhum' }; return m; };
 let mesa = (() => { try { const o = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (o && o.v === 1) return semMapaPadrao(Object.assign(vazio(), o)); } catch {} return vazio(); })();
@@ -152,7 +152,7 @@ function cartaoHeroi(h) {
   return `<article class="card-heroi">
     <div class="ch-topo"><button type="button" class="av-bt" data-ficha="${h.id}" aria-label="Abrir a ficha de ${esc(h.nome)}">${avatar('h', h, 'card')}</button><div><h3>${esc(h.nome)} ${heroiOnline(h) ? '<span class="online" title="Conectado à sala" aria-label="Conectado à sala"></span>' : ''}</h3><p>${esc(cn)}${ch ? ', ' + esc(ch.nome) : ''}</p></div></div>
     <div class="barras">${stepper('h', h.id, 'res', 'Resistência', h.res, d.resMax)}${stepper('h', h.id, 'esp', 'Esperança', h.esp, d.espMax)}${stepper('h', h.id, 'sombra', 'Sombra', h.sombra, d.espMax)}</div>
-    <div class="chips"><span class="chip forte">Bloqueio ${d.blo}</span><span class="chip">Proteção ${d.protDados}d${d.protAjuste ? ' ' + sinal(d.protAjuste) : ''}</span><span class="chip">NA Força ${d.na.forca}</span><span class="chip">NA Coração ${d.na.coracao}</span><span class="chip">NA Astúcia ${d.na.astucia}</span></div>
+    <div class="chips"><span class="chip forte">Bloqueio ${d.blo}${h.bloqExtra ? ' +' + h.bloqExtra : ''}</span><span class="chip">Proteção ${d.protDados}d${d.protAjuste ? ' ' + sinal(d.protAjuste) : ''}</span><span class="chip">NA Força ${d.na.forca}</span><span class="chip">NA Coração ${d.na.coracao}</span><span class="chip">NA Astúcia ${d.na.astucia}</span></div>
     ${condHTML(h)}${selPostura(h)}
     <div class="ch-acoes"><button type="button" data-ficha="${h.id}">Ver ficha</button><button type="button" class="sec" data-token-png="h:${h.id}">Token PNG</button><button type="button" class="sec perigo" data-remover-h="${h.id}">Remover</button></div>
   </article>`;
@@ -231,15 +231,17 @@ function renderCombate() {
     const t = mesa.advs.filter((a) => a.zona === id);
     return `<div class="zona" data-zona="${id}"><header><h4>${nome}</h4><small>${sub}</small></header><div class="lane-itens">${t.map((a) => tokenHTML('a', a)).join('') || '<p class="lane-vazio">nenhum adversário</p>'}</div></div>`;
   }).join('');
-  const ordem = [...LANES.flatMap(([id]) => hs.filter((h) => (h.postura || '') === id).map((h) => ['h', h, laneDe(h)[1]])), ...ZONAS.flatMap(([id, n]) => mesa.advs.filter((a) => a.zona === id).map((a) => ['a', a, n]))];
+  const ordem = ordemCombate();
   $('#v-combate').innerHTML = `<header class="mesa-topo"><h2>Combate</h2><div class="acoes"><button type="button" class="sec" data-acao="ver-bestiario">+ Adversário</button></div></header>${tracker}
     <div class="board"><section class="lado" aria-label="Heróis"><h3 class="lado-t">Heróis</h3>${hs.length ? `<div class="lanes">${lanes}</div>` : '<div class="vazio-box"><p>Importe as fichas dos jogadores na aba Companhia, ou veja um exemplo pronto.</p><div class="acoes" style="justify-content:center"><button type="button" data-acao="exemplo">Carregar exemplo</button></div></div>'}</section>
     <section class="lado" aria-label="Adversários"><h3 class="lado-t">Adversários</h3><div class="zonas">${zonas}</div></section></div>
     <div class="duas"><section class="ordem"><h3>Ordem de resolução</h3>${ordem.length ? `<ol>${ordem.map(([tp, e, onde]) => `<li class="${e.agiu ? 'feito' : ''}"><label><input type="checkbox" data-agiu="${tp}:${e.id}" ${e.agiu ? 'checked' : ''}> ${avatar(tp, e, 'mini')} <b>${esc(e.nome)}</b> <small>${esc(onde)}</small></label></li>`).join('')}</ol>` : '<p class="nota">Ninguém na mesa ainda.</p>'}</section>
     <section class="registro"><div class="reg-topo"><h3>Registro</h3>${mesa.log.length ? '<button type="button" class="link-btn" data-acao="limpar-log">Limpar</button>' : ''}</div>${mesa.log.length ? `<ul class="log">${mesa.log.slice(0, 40).map((l) => `<li><time>${hora(l.t)}</time>${l.r != null ? ` <span class="r">R${l.r}</span>` : ''} ${esc(l.txt)}</li>`).join('')}</ul>` : '<p class="nota">As ações e rolagens aparecem aqui.</p>'}</section></div>`;
 }
+// Ordem de resolução do combate: heróis por posição (Vanguarda, Aberta, Defensiva, Retaguarda), depois os adversários por zona
+function ordemCombate() { const hs = Object.values(mesa.herois); return [...LANES.flatMap(([id]) => hs.filter((h) => (h.postura || '') === id).map((h) => ['h', h, laneDe(h)[1]])), ...ZONAS.flatMap(([id, n]) => mesa.advs.filter((a) => a.zona === id).map((a) => ['a', a, n]))]; }
 function iniciarCombate() { const c = mesa.combate; c.ativo = true; c.rodada = c.saraivada ? 0 : 1; c.fase = c.saraivada ? 'saraivada' : 'posicao'; limparAgiu(); registrar(c.saraivada ? 'Combate iniciado: Saraivadas de Abertura.' : 'Combate iniciado: rodada 1, Posição.'); salvar(); render(); }
-function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; }); mesa.advs.forEach((a) => { a.agiu = false; }); }
+function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; h.bloqExtra = 0; }); mesa.advs.forEach((a) => { a.agiu = false; a.penDado = 0; }); } // Defender e Pancada de Escudo duram só a rodada
 function proximaFase() {
   const c = mesa.combate;
   if (c.fase === 'saraivada') { c.fase = 'posicao'; c.rodada = 1; } else if (c.fase === 'posicao') c.fase = 'engajamento'; else if (c.fase === 'engajamento') c.fase = 'resolucao'; else { c.fase = 'posicao'; c.rodada++; limparAgiu(); }
@@ -352,16 +354,16 @@ function atualizarTN() {
   if (!alvo) { el.textContent = ''; return; }
   const d = derivar(alvo.ficha), p = alvo.postura, a = entidade(tkAtual.tp, tkAtual.id), prof = a.profs[+$('#at-prof').value] || {};
   const dist = /arco|arremess|flecha/i.test(prof.nome || ''), pm = !dist ? (p === 'van' ? 1 : p === 'def' ? -1 : 0) : 0;
-  el.textContent = `Dificuldade (TN) = Bloqueio de ${alvo.nome}: ${d.blo}.${pm ? ` Postura ${p === 'van' ? 'de Vanguarda: o ataque ganha (1d)' : 'Defensiva: o ataque perde (1d)'}.` : ''}`;
+  el.textContent = `Dificuldade (TN) = Bloqueio de ${alvo.nome}: ${d.blo + (alvo.bloqExtra || 0)}${alvo.bloqExtra ? ` (inclui +${alvo.bloqExtra} de Defender)` : ''}.${pm ? ` Postura ${p === 'van' ? 'de Vanguarda: o ataque ganha (1d)' : 'Defensiva: o ataque perde (1d)'}.` : ''}`;
 }
 function rolarAtaque() {
   const a = entidade(tkAtual.tp, tkAtual.id), prof = a.profs[+$('#at-prof').value], alvo = mesa.herois[$('#at-alvo').value]; if (!prof || !alvo) return aviso('Escolha o ataque e o alvo.');
-  const d = derivar(alvo.ficha), tn = d.blo, inv = $('#at-inv').checked, gasta = $('#at-odio').checked && a.pts > 0, modo = $('#at-modo').value;
+  const d = derivar(alvo.ficha), tn = d.blo + (alvo.bloqExtra || 0), inv = $('#at-inv').checked, gasta = $('#at-odio').checked && a.pts > 0, modo = $('#at-modo').value;
   const dist = /arco|arremess|flecha/i.test(prof.nome), pm = !dist ? (alvo.postura === 'van' ? 1 : alvo.postura === 'def' ? -1 : 0) : 0;
-  const n = prof.dados + (gasta ? 1 : 0) + num($('#at-extra').value) + pm; if (gasta) { a.pts--; }
+  const n = Math.max(0, prof.dados + (gasta ? 1 : 0) + num($('#at-extra').value) + pm - (a.penDado || 0)); if (gasta) { a.pts--; }
   const r = lancar(n, modo, inv), auto = inv ? r.olho : r.runa, val = inv ? (r.olho ? 12 : r.runa ? 0 : r.fac) : (r.olho ? 0 : r.fac);
   const total = val + r.soma, ok = auto || total >= tn;
-  const chips = []; if (modo === 'f') chips.push('Favorecida'); if (modo === 'd') chips.push('Desfavorecida'); if (gasta) chips.push(`${rotOdio(a)} +1d`); if (pm) chips.push(`Postura do alvo ${pm > 0 ? '+1d' : '−1d'}`); if (inv) chips.push('Símbolos invertidos');
+  const chips = []; if (modo === 'f') chips.push('Favorecida'); if (modo === 'd') chips.push('Desfavorecida'); if (gasta) chips.push(`${rotOdio(a)} +1d`); if (pm) chips.push(`Postura do alvo ${pm > 0 ? '+1d' : '−1d'}`); if (a.penDado) chips.push('Pancada de Escudo −1d'); if (alvo.bloqExtra) chips.push(`Defender +${alvo.bloqExtra} Bloqueio`); if (inv) chips.push('Símbolos invertidos');
   mostrarGM({ nome: `${a.nome} → ${alvo.nome}: ${prof.nome}`, grau: graus(ok, r.icones, 'Acerto', 'Errou'), ok, na: tn, total, bonus: 0, f: r.f, fac: r.fac, modo, suc: r.suc, exausto: false, arrasado: false, runa: r.runa, olho: r.olho, icones: r.icones, invertido: inv, chips }, '#tk-res');
   registrar(`${a.nome} ataca ${alvo.nome} (${prof.nome}): ${ok ? 'acerta' : 'erra'} (${auto ? 'sucesso automático' : `${total} contra ${tn}`}).`);
   const perfBase = ok && ((inv ? r.olho : r.runa) || r.fac === 10);

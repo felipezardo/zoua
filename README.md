@@ -228,3 +228,13 @@ Corrigido:
 - **Mapas:** `assets/eriador.webp` (jogadores) e `assets/eriador-historiador.webp` (terrenos e hexágonos) agora vêm do PDF de mapas do livro, na resolução original embutida (2587 × 1683). A malha do app foi remedida nos hexágonos do próprio mapa e o espaço lógico (5174 × 3366) foi ajustado, mantendo os mesmos índices de hexágono: marcas já salvas continuam no lugar. As Cenas não trazem mais os mapas (nem usam fundo por padrão); mesas antigas que usavam o mapa começam sem fundo.
 - **Arte:** corrigida conforme as armas e descrições. Arqueiro Goblin usa o arqueiro do livro; Chefe Grande Orc e Guarda-costas usam o Grande Orc de cimitarra e escudo; Guarda e Soldado Orc, o orc de escudo redondo; Salteador (Cassetete) usa o brutamontes de tacape; Chefe Rufião e Ladrão de Estrada, o rufião sentado.
 - **Tabelas do Historiador (`tabelas-data.js`, `tabelas.js`):** nova aba. 8 locais (Na estrada, Na luta, Perigo e Sombra, Vigilância do Olho, Conselho, Tesouro, Descanso e Sociedade, Coisa Inominável) e, dentro deles, grupos por contexto. Cada tabela diz quando e como usar e, nas que se jogam, tem botão Rolar (com região ou severidade para o Dado de Façanha) que destaca a linha. Há busca por palavra.
+
+### Etapa 11: cenas salvas, regras do ataque, impressão, criptografia, iniciativa e celular
+
+- **Cenas salvas:** guarde o fundo, os tokens e os desenhos de uma cena e abra depois com um clique.
+- **Limpeza automática:** ao conectar, se não há ninguém na sala, o Historiador apaga o que sobrou da sessão anterior no banco.
+- **Ataque pelo token:** a Retaguarda só ataca à distância e as posições corpo a corpo só usam armas corpo a corpo (durante o combate). Defender (+1 a +3 de Bloqueio por proficiência) e Pancada de Escudo (−1d no adversário se a FORÇA superar o nível) valem até o fim da rodada.
+- **Registro de Jornada para impressão:** botão "Imprimir ou salvar em PDF" (A4 deitado, uma página, mapa inteiro).
+- **Criptografia:** imagens e áudios vão para o Firebase cifrados com a chave da sala (AES-GCM).
+- **Iniciativa:** durante o combate, cada token mostra o número da ordem de resolução (cinza quando já agiu).
+- **Celular:** na Mesa do Historiador as seis abas ficam numa barra fixa embaixo da tela.

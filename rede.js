@@ -139,6 +139,10 @@
     clearInterval(hb); hb = setInterval(() => { if (R.conectado()) anunciar(false); const lim = Date.now() - 110000; let mudou = false; R.presentes.forEach((p, k) => { if (p.visto < lim) { R.presentes.delete(k); mudou = true; } }); if (mudou) emitir('presenca', R.presentes); }, 40000);
   };
   R.sair = () => { if (fb) { const f = fb; try { enviar('tchau', {}); } catch {} setTimeout(() => f.fechar(), 400); } deve = false; clearInterval(hb); clearInterval(ping); if (ws && ws.readyState === 1) { try { enviar('tchau', {}); setTimeout(() => ws && ws.close(), 150); } catch { ws.close(); } } else if (ws) ws.close(); R.presentes = new Map(); mudar('desconectado'); };
+  // Criptografia de arquivos (imagens e áudios) com a mesma chave da sala: no banco só fica texto cifrado
+  R.temChave = () => !!chave;
+  R.cifrarBytes = async (u8) => { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chave, u8)); return b64(juntar([iv, ct])); };
+  R.decifrarBytes = async (s) => { const raw = desb64(s); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, chave, raw.slice(12))); };
   // Historiador: expulsa um jogador (ele recebe o aviso, sai da sala e não volta a ser ouvido até ser readmitido)
   R.expulsar = async (id) => { R.banidos.add(id); R.presentes.delete(id); emitir('presenca', R.presentes); try { await enviar('kick', {}, id); } catch {} };
   R.readmitir = (id) => { R.banidos.delete(id); emitir('presenca', R.presentes); };
