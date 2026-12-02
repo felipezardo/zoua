@@ -1,0 +1,71 @@
+# Arquitetura
+
+O zoua é um **site estático** (HTML, CSS e JavaScript puros, sem build) com duas páginas e um "back-end" que é só o **Firebase Realtime Database**: ele leva mensagens criptografadas e guarda, por pouco tempo, imagens e áudios da sala. Não há servidor próprio.
+
+```
+index.html          ficha, Jornada e Cenas do jogador
+historiador.html    Mesa do Historiador
+css/                estilos (um arquivo por camada visual)
+js/dados/           dados do jogo: regras, bestiário, tabelas, exemplo
+js/comum/           código usado pelas duas páginas (cena, mapa, rolagem, música, arte…)
+js/jogador/         só da página do jogador (ficha, hub, Jornada e Cenas do jogador)
+js/mesa/            só da Mesa do Historiador (combate, Cenas, Jornada, ataque, tabelas)
+js/rede/            conexão: transporte, interface da sala, Firebase, mídia na nuvem
+assets/             mapas, dados, arte (adv, herois) e molduras
+firebase/           regras do banco para este projeto
+tests/              testes de navegador (Playwright)
+docs/               esta documentação
+```
+
+## Camadas e ordem de carregamento
+
+Os scripts são clássicos (sem módulos) e compartilham funções globais; por isso **a ordem em `index.html` e `historiador.html` importa**:
+
+1. `js/dados/*`: constantes (`CULTURAS`, `ARMAS`, `ADVERSARIOS`, `TABELAS`…). Não dependem de nada.
+2. `js/comum/*`: ferramentas reutilizáveis (`criarVisor`, `Jornada`, `Biblioteca`, `Arte`, `Saber`, `Palco`, `Arrastar`).
+3. Código do papel: `js/jogador/*` ou `js/mesa/*`.
+4. `js/rede/*`: `Rede` (transporte e criptografia), `RedeUI` (janela da sala, feed de rolagens), `Nuvem` (imagens e áudios), e as pontes que ligam a rede ao papel.
+
+Regra de ouro: **um arquivo, uma responsabilidade**, sem depender do que é carregado depois dele. Ao mover ou criar arquivo, acrescente `?v=N` (e aumente o N a cada versão) para o navegador não usar cópia antiga.
+
+## Mensagens da sala (`Rede.enviar(tipo, dados, para?)`)
+
+Tudo passa criptografado (AES-GCM com a chave derivada do código da sala). `para` vazio é para todos.
+
+| Tipo | Quem envia | Para que serve |
+|---|---|---|
+| `ficha`, `aplicar` | jogador / Historiador | ficha do jogador para a Companhia; mudança aplicada de volta (ex.: Resistência) |
+| `rolagem` | todos | rolagem que aparece no feed da mesa |
+| `cena`, `cena-fim`, `cena-foco` | Historiador | cena atual, esconder cena, levar a vista dos jogadores |
+| `cena-pedir`, `cena-img-nuvem`, `cena-img-p` | jogador / Historiador | pedir e entregar imagens da cena (nuvem; pedaços como reserva) |
+| `token-mover` | jogador | mover o próprio token (se o Historiador permitir) |
+| `ataque-pedir`, `ataque-ok`, `ataque-negado`, `ataque-cancelar`, `ataque-resultado`, `ataque-aplicado` | jogador / Historiador | ataque pelo token: pedido, autorização, resultado e dano aplicado |
+| `jor-pedir`, `jor-estado`, `jor-set` | todos | Jornada compartilhada (estado e alterações) |
+| `musica`, `musica-pedir` | Historiador / jogador | faixa tocando e pedido de estado |
+| `kick`, `encerrar` | Historiador | expulsar jogador e encerrar a sala |
+
+Para criar um tipo novo: envie com `Rede.enviar('meu-tipo', {…})`, receba com `RedeUI.on('meu-tipo', (env) => …)` (`env.d` é o conteúdo, `env.de` o id de quem mandou, `env.p` o papel) e acrescente uma linha na tabela acima.
+
+## Onde ficam os dados
+
+| Onde | O quê |
+|---|---|
+| `localStorage` | fichas (`um-anel-2e-ficha-v2`), mesa do Historiador (`um-anel-mesa-v1`), preferências (`um-anel-*`: volume, abas, posições dos painéis, última sala) |
+| `IndexedDB` (`zoua-biblioteca`) | biblioteca de imagens e de áudios do Historiador |
+| Firebase `um-anel/salas/<CÓDIGO>/…` | `msgs` (apagadas em 30 s), `imgs` e `audio` (cifrados; apagados ao encerrar a sala ou quando a sala fica vazia) |
+
+A mesa guardada no navegador **não repete** a imagem de fundo (ela volta da biblioteca ao abrir); o arquivo de "Salvar a mesa inteira" é completo.
+
+## Como estender
+
+- **Novo adversário:** inclua em `js/dados/adversarios-data.js` e, para ter arte, mapeie o `id` em `js/comum/arte.js` (`POR_ID`); as ilustrações ficam em `assets/adv/`.
+- **Nova tabela do Historiador:** acrescente um objeto em `js/dados/tabelas-data.js` (campos explicados no topo do arquivo); a interface se monta sozinha.
+- **Regra nova de combate:** a rolagem do jogador fica em `js/jogador/app.js`; o efeito no adversário, em `aplicarGolpe` (`js/mesa/mesa.js`); o fluxo do token, em `js/mesa/ataque-gm.js` e `js/jogador/cena-jogador.js`.
+- **Teste novo:** copie um arquivo de `tests/`, numere e rode `python3 tests/rodar.py`.
+
+## Convenções
+
+- Nomes e textos em português; funções curtas e comentário só onde o motivo não é óbvio.
+- Visual do livro: cantos retos, filetes vermelhos, papel liso; nada de sombra suave, degradê ou cantos arredondados (só tokens e rostos são redondos). Os estilos novos vão em `css/livro.css`.
+- Acessibilidade: botões com `aria-label`, foco visível por contorno, animações respeitam "reduzir movimento".
+- Segurança: nada de `innerHTML` com texto de outra pessoa sem passar por `esc()`; a criptografia usa só a Web Crypto do navegador.

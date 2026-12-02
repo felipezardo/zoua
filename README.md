@@ -1,91 +1,66 @@
 # O Um Anel 2ª edição: ficha e Mesa virtual (zoua)
 
-Ficha interativa de **O Um Anel 2ª edição** com uma Mesa virtual para o Historiador: cenas com tokens, combate, Jornada compartilhada, música, tabelas de apoio e rolagens que todos veem. É um site estático (sem servidor próprio): HTML, CSS e JavaScript puros, publicável no GitHub Pages ou na Vercel.
+Ficha interativa de **O Um Anel 2ª edição** com uma Mesa virtual para o Historiador: cenas com tokens e desenho, combate, Jornada compartilhada, música, tabelas de apoio e rolagens que todos veem. É um site estático (HTML, CSS e JavaScript puros, sem build), publicável no GitHub Pages ou na Vercel, que usa o Firebase Realtime Database só para a conexão da sala.
 
-## Como usar
+> Uso pessoal. As ilustrações, mapas e ornamentos vêm do livro de regras e do PDF de mapas.
 
-**Publicar.** Deixe todos os arquivos na raiz do repositório e ative o GitHub Pages (ou Vercel). Duas páginas:
-- `index.html`: a ficha, a Jornada e as Cenas dos **jogadores**.
-- `historiador.html`: a **Mesa do Historiador**.
+## Começar
 
-**Historiador.** Abra `historiador.html`, toque no ícone de sinal, **Criar sala nova** e use **Copiar link para os jogadores**. Ao fim da sessão, **Encerrar sala para todos** apaga do banco as imagens, áudios e mensagens enviados. Em Companhia ou Jornada, **Salvar a mesa inteira** baixa um arquivo com tudo (Jornada, Companhia, adversários, cena, combate) e **Carregar mesa salva** o traz de volta.
+```bash
+python3 -m http.server 8765        # ou: npm run serve
+# jogador:      http://localhost:8765/index.html
+# Historiador:  http://localhost:8765/historiador.html
+```
 
-**Jogador.** Abra o link que o Historiador mandou (ou `index.html`), crie ou abra uma ficha e entre na sala pelo ícone de sinal. A ficha, a Jornada e as Cenas passam a falar com a Mesa.
+**Publicar:** suba tudo na raiz do repositório e ative o GitHub Pages (ou Vercel). **Firebase:** veja [`docs/FIREBASE.md`](docs/FIREBASE.md) (configurar `js/rede/firebase-config.js` e acrescentar o bloco de regras `um-anel`, sem mexer nas regras de outros projetos).
+
+**Historiador:** em `historiador.html`, toque no ícone de sinal, **Criar sala nova** e **Copiar link para os jogadores**. Ao fim da sessão, **Encerrar sala para todos**. **Salvar a mesa inteira** baixa um arquivo com tudo (Jornada, Companhia, adversários, cena, combate, cenas salvas).
+**Jogador:** abra o link do Historiador (ou `index.html`), crie ou abra uma ficha e entre na sala pelo ícone de sinal.
 
 ## O que cada um tem
 
 | Quem | Recursos |
 |---|---|
-| Jogador | Ficha completa com criação passo a passo; rolagens com todas as regras (Favorecida, Esperança, Exausto, Arrasado, ícones); Jornada compartilhada; Cenas com zoom, tela cheia e tamanho ajustável; ataque pelo token com autorização; mover o próprio token (se o Historiador permitir); retrato com enquadramento quadrado; música e rolagens da mesa |
-| Historiador | Combate (Vanguarda, Aberta, Retaguarda, ordem de resolução); Companhia e adversários do bestiário com arte do livro; Cenas (fila de imagens, desenho, borracha, tokens); Jornada compartilhada com o mapa de terrenos; trilha sonora (links e arquivos); **Tabelas** por local e contexto; expulsar jogador e encerrar sala |
+| Jogador | Ficha com criação passo a passo e rolagens com as regras do livro; retrato quadrado com zoom; Jornada compartilhada e **impressão do Registro de Jornada** (A4, uma página); Cenas com zoom, tela cheia e tamanho ajustável; ataque pelo token com autorização, escolha de como gastar ícones (Golpe Pesado, Perfurar, Defender, Pancada de Escudo); mover o próprio token (se o Historiador permitir); música e rolagens da mesa |
+| Historiador | Combate (posições, ordem de resolução, **número de iniciativa no token**); Companhia e bestiário com arte do livro; **Cenas salvas**, fila de imagens, desenho e borracha; Jornada compartilhada com o mapa de terrenos; trilha sonora (links e arquivos); **Tabelas** por local e contexto; expulsar jogador e encerrar sala. No celular, as abas ficam numa barra fixa embaixo |
 
-## Conexão em tempo real
+## Regras do jogo
 
-A sala usa o **Firebase Realtime Database** (as mensagens são criptografadas com o código da sala) e, se o Firebase recusar ou não carregar, volta sozinha para o **MQTT** público. Imagens de cena e arquivos de música vão para o Firebase e os jogadores os leem de lá.
+Conferidas com o livro: Dado de Façanha e de Sucesso, Runa e Olho, graus de sucesso, Favorecida/Desfavorecida, Esperança, Exausto (automático por Carga + Fadiga), Arrasado, Golpe Pesado, Perfurar, Defender, Pancada de Escudo, Golpe Perfurante e Proteção (Façanha + dados de Armadura), Poder do adversário, posições de combate e os valores base das seis culturas. Os botões "?" (Saber mais) lembram as regras no ponto de uso. Fora do automático: alcance e distância, esquiva e as tarefas de combate (ficam como lembrete).
 
-**Configuração do Firebase** (uma vez):
-1. Em `firebase-config.js`, coloque os dados do seu projeto (Console do Firebase > Configurações do projeto > Seus apps). Já vem preenchido com o projeto do Candela Obscura; os dados deste jogo ficam em `um-anel/salas/<CÓDIGO>`.
-2. Em Realtime Database > Regras, acrescente ao lado do que já existir:
-
-```json
-"um-anel": {
-  "salas": {
-    "$sala": {
-      ".read": "$sala.matches(/^[A-Z0-9-]{5,14}$/)",
-      ".write": "$sala.matches(/^[A-Z0-9-]{5,14}$/)",
-      "imgs": { "$k": { "src": { ".validate": "newData.isString() && newData.val().length < 3000000" } } },
-      "audio": { "$k": { "b64": { ".validate": "newData.isString() && newData.val().length < 8000000" } } },
-      "msgs": { "$m": { ".validate": "newData.hasChildren(['t','ts']) && newData.child('t').isString() && newData.child('t').val().length < 2000000" } }
-    }
-  }
-}
-```
-Para forçar o MQTT (teste): `localStorage.setItem('um-anel-transporte','mqtt')`.
-
-## Regras do jogo conferidas com o livro
-
-Conferido: Dado de Façanha e de Sucesso, Runa e Olho, graus de sucesso, Favorecida/Desfavorecida, Esperança (+1d, Inspirado +2d), Exausto (automático por Carga + Fadiga), Arrasado, Golpe Pesado, Golpe Perfurante, Proteção (Façanha + dados de Armadura) e os valores base das seis culturas. Não são automáticos (ficam como lembrete): Defender, Pancada de Escudo, esquivar, tarefas de combate. Veja os botões "?" (Saber mais) na ficha e nos painéis.
-
-## Estrutura de arquivos
+## Estrutura
 
 ```
 index.html, historiador.html     as duas páginas
-style.css, mesa.css              visual da ficha e da Mesa
-animacoes.css, livro.css         animações e estilo do livro (cantos retos, filetes, molduras)
-data.js, adversarios-data.js     regras e bestiário
-tabelas-data.js, tabelas.js      tabelas do Historiador
-app.js, hub.js, rolagem.js, sombra.js, mapa.js    ficha, rolagens, Jornada
-mesa.js, cena-gm.js, ataque-gm.js, jornada-gm.js  Mesa do Historiador
-cena-jogador.js, jornada-jogador.js               Cenas e Jornada do jogador
-visor.js, palco.js, arrastar.js                   cena (zoom, desenho, tokens), tamanho e painéis arrastáveis
-jornada.js                       Jornada compartilhada (sincronização)
-rede.js, rede-ui.js, rede-ficha.js, nuvem.js, firebase-config.js   conexão e Firebase
-musica.js, biblioteca.js         música e bibliotecas (imagens e áudios no navegador)
-arte.js, saber.js, livro.js      arte do livro, "Saber mais", molduras
+css/                             estilos (style, mesa, animacoes, livro)
+js/dados/  js/comum/  js/jogador/  js/mesa/  js/rede/
 assets/                          mapas, dados, arte (adv, herois) e molduras
-tests/                           testes de navegador (python3 tests/rodar.py)
+firebase/                        regras do banco para este projeto
+tests/                           testes de navegador
+docs/                            ARQUITETURA, FIREBASE e COMMITS
 ```
 
-Ao atualizar arquivos, aumente o número `?v=` nas páginas HTML para o navegador não usar cópias antigas.
+Como as camadas se conectam, as mensagens da sala e onde ficam os dados: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md). Convenção de commits: [`docs/COMMITS.md`](docs/COMMITS.md).
 
-## Onde ficam os dados
+## Desenvolvimento
 
-- **Navegador de cada pessoa** (localStorage e IndexedDB): fichas, a mesa do Historiador, biblioteca de imagens e áudios, posições dos painéis. Limpar os dados do site apaga tudo: por isso o botão "Salvar a mesa inteira" e a exportação de ficha.
-- **Firebase** (só enquanto a sala existe): mensagens criptografadas, imagens de cena e áudios da faixa tocando. Quem tem o código da sala consegue ler as imagens e os áudios, que não são criptografados. Use "Encerrar sala" ao fim da sessão.
+```bash
+npm run check    # sintaxe de todos os scripts
+npm run test     # 17 testes de navegador (Playwright + Chromium)
+npm run lint     # ESLint (opcional: npm install)
+npm run format   # Prettier (opcional)
+```
 
-## Testes
+Testes: `pip install playwright pillow`, `playwright install chromium` e `pdftotext` (poppler) para o teste de impressão. A conexão real com o Firebase e o MQTT precisa ser testada à mão. O GitHub Actions (`.github/workflows/ci.yml`) roda a checagem de sintaxe e os testes a cada envio.
 
-Playwright com Chromium (`pip install playwright pillow` e `playwright install chromium`):
-`python3 tests/rodar.py` sobe um servidor local e roda os 10 testes (carregamento, retrato, fila de imagens e trilha, Jornada compartilhada, ataque pelo token, transporte Firebase simulado, cena com desenho e token, arte, tabelas, persistência). A conexão real com o Firebase e o MQTT precisa ser testada à mão.
+Ao mudar arquivos, aumente o `?v=` nas duas páginas HTML para o navegador não usar cópias antigas.
 
-## Pontos de atenção e próximos passos
+## Pontos de atenção
 
-- **Direitos autorais:** mapas, ilustrações e ornamentos vêm do livro e do PDF de mapas (© Middle-Earth Enterprises e Sophisticated Games). Para uso na sua mesa; se o repositório for público, retire `assets/adv`, `assets/herois`, `assets/livro` e os mapas.
-- **Código da sala:** quem o souber entra. Para impedir alguém de voltar, crie outra sala.
-- **Mover token:** não valida distância nem terreno; é confiança de mesa (o Historiador liga e desliga).
-- **Ataque pelo token:** não checa alcance nem postura; considera sempre o Golpe Pesado e o Perfurar como únicas formas de gastar ícones automáticas.
-- **Limites do plano gratuito do Firebase:** arquivos de música até 5 MB por faixa; muita imagem pesada com a sala aberta consome a cota mensal de download.
-- **Ideias:** Registro de Jornada impresso ou em PDF, ficha em PDF, ordem de iniciativa por token, várias cenas salvas, modo de leitura para quem entra no meio da sessão.
+- **Direitos autorais:** mapas, ilustrações e molduras vêm do livro e do PDF de mapas (© Middle-Earth Enterprises e Sophisticated Games). Uso pessoal; se o repositório for público, retire `assets/`.
+- **Código da sala:** quem o souber entra (imagens, áudios e mensagens são cifrados com ele). Para barrar alguém, crie outra sala.
+- **Ataque e movimento pelo token:** não conferem alcance nem distância; a postura é conferida só durante o combate.
+- **Plano gratuito do Firebase:** faixas de até 5 MB; o espaço é liberado ao encerrar a sala ou quando o Historiador reconecta com a sala vazia.
 
 ---
 

@@ -1,0 +1,18 @@
+{
+  "name": "zoua",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ficha e Mesa virtual de O Um Anel 2ª edição (site estático + Firebase Realtime Database)",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "check": "find js -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "test": "python3 tests/rodar.py",
+    "lint": "eslint js",
+    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\" \"*.html\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0"
+  }
+}

@@ -95,9 +95,9 @@ dialog::backdrop{background:var(--veu)}
   .moldura{display:flex;flex-direction:column;position:fixed;top:56px;bottom:0;width:58px;z-index:-1;pointer-events:none}
   .moldura-e{left:calc(50% - 660px - 82px)}.moldura-d{right:calc(50% - 660px - 82px);transform:scaleX(-1)}
   .moldura i{display:block;width:100%}
-  .m-topo{height:calc(58px*785/160);background:url(assets/livro/moldura-topo.png) top center/100% auto no-repeat;flex:none}
-  .m-meio{flex:1;background:url(assets/livro/moldura-meio.png) top center/100% auto repeat-y}
-  .m-base{height:calc(58px*400/160);background:url(assets/livro/moldura-base.png) bottom center/100% auto no-repeat;flex:none}
+  .m-topo{height:calc(58px*785/160);background:url(../assets/livro/moldura-topo.png) top center/100% auto no-repeat;flex:none}
+  .m-meio{flex:1;background:url(../assets/livro/moldura-meio.png) top center/100% auto repeat-y}
+  .m-base{height:calc(58px*400/160);background:url(../assets/livro/moldura-base.png) bottom center/100% auto no-repeat;flex:none}
 }
 
 /* conexão no celular: nada de painéis um sobre o outro */
