@@ -3,13 +3,23 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FASES = { saraivada: 'Saraivadas de Abertura', posicao: 'Posição', engajamento: 'Engajamento', resolucao: 'Resolução' };
-  const imgs = new Map(), pedidas = new Map(); let cena = null, gmId = null, ultimaCena = '', seguir = true;
+  const imgs = new Map(), pedidas = new Map(), vids = new Map(), vidsPedindo = new Set();
+  let cena = null, gmId = null, ultimaCena = '', seguir = true, videoMudo = false;
   const meuNome = () => String((typeof state !== 'undefined' && state && state.nome) || '').trim();
+  const btSom = document.createElement('button'); btSom.type = 'button'; btSom.id = 'cena-vid-som'; btSom.className = 'sec'; btSom.hidden = true;
+  const aj = $('#cena-ajustar'); if (aj && aj.parentNode) aj.parentNode.insertBefore(btSom, aj);
   const visor = criarVisor($('#cena-visor'), { editavel: false, vazio: 'O Historiador ainda não mostrou nenhuma cena.', aoSelecionar: info,
     podeMover: (t) => !!(cena && cena.moverLivre && t.meu), encaixar: () => !!(cena && cena.encaixar),
-    aoMover: (id, x, y) => { if (gmId && Rede.conectado()) Rede.enviar('token-mover', { id, x, y, heroi: meuNome() }, gmId); } });
+    aoMover: (id, x, y) => { if (gmId && Rede.conectado()) Rede.enviar('token-mover', { id, x, y, heroi: meuNome() }, gmId); },
+    aoVideoBloqueado: () => { videoMudo = true; atualizarBotaoSom(); } });
+  function atualizarBotaoSom() {
+    const temVid = !!(cena && cena.fundo && cena.fundo.tipo === 'video');
+    btSom.hidden = !temVid; if (!temVid) return;
+    btSom.textContent = videoMudo ? 'Ativar som do vídeo' : 'Silenciar vídeo';
+  }
+  btSom.onclick = () => { videoMudo = !videoMudo; visor.controlarVideo({ mudo: videoMudo }); atualizarBotaoSom(); };
   Palco.ligar($('#cena-visor'), visor, { chave: 'jogador', grade: document.querySelector('#vista-cenas .cena-grade') });
-  RedeUI.cenaJogador = { visor, imgs, get cena() { return cena; } };
+  RedeUI.cenaJogador = { visor, imgs, vids, get cena() { return cena; } };
   RedeUI.feedVisivel = () => !$('#vista-cenas').hidden;
   RedeUI.montarFeed($('#cena-feed'));
 
@@ -92,6 +102,14 @@
     k.forEach(async (x) => { if (!window.Nuvem) return; const src = await Nuvem.ler(Rede.sala, x); if (src && !imgs.has(x)) { imgs.set(x, src); aplicar(); } });
     Rede.enviar('cena-pedir', { keys: k }, gmId);
   }
+  async function pedirVideo(key) {
+    if (!key || vids.has(key) || vidsPedindo.has(key) || !Rede.conectado()) return;
+    vidsPedindo.add(key);
+    const url = window.Nuvem ? await Nuvem.lerArquivo(Rede.sala, key) : null;
+    vidsPedindo.delete(key);
+    if (url) { vids.set(key, url); aplicar(); }
+    else if (gmId && Rede.conectado()) Rede.enviar('cena-pedir', { keys: [key] }, gmId);
+  }
   function retomar(key) {
     const m = parciais.get(key); if (!m || imgs.has(key)) return; if (++m.tent > 12) { parciais.delete(key); pedidas.delete(key); return; }
     const faltam = []; for (let i = 0; i < m.n; i++) if (m.p[i] === undefined) faltam.push(i);
@@ -102,6 +120,11 @@
     const src = window.Nuvem ? await Nuvem.ler(Rede.sala, key) : null;
     if (src) { imgs.set(key, src); aplicar(); } else if (gmId && Rede.conectado()) Rede.enviar('cena-pedir', { keys: [key], semNuvem: true }, gmId); // nuvem falhou: pede em pedaços
   });
+  RedeUI.on('cena-vid-nuvem', async (env) => {
+    const key = env.d && env.d.key; if (!key || vids.has(key)) return;
+    const url = window.Nuvem ? await Nuvem.lerArquivo(Rede.sala, key) : null;
+    if (url) { vids.set(key, url); aplicar(); }
+  });
   RedeUI.on('cena-img-p', (env) => {
     const { key, i, n, d } = env.d || {}; if (!key || imgs.has(key) || !(n > 0)) return;
     let m = parciais.get(key); if (!m) { m = { n, p: [], cnt: 0, tent: 0 }; parciais.set(key, m); }
@@ -111,10 +134,21 @@
   });
   function aplicar() {
     const faltam = [];
-    if (!cena) { visor.definirFundo(null); visor.definirTokens([]); visor.definirTracos([]); $('#cena-titulo').textContent = 'Cenas'; $('#cena-combate').hidden = true; $('#cena-info').textContent = ''; return; }
+    if (!cena) { visor.definirFundo(null); visor.definirTokens([]); visor.definirTracos([]); $('#cena-titulo').textContent = 'Cenas'; $('#cena-combate').hidden = true; $('#cena-info').textContent = ''; atualizarBotaoSom(); return; }
     let fundo = null;
-    if (cena.fundo) { if (cena.fundo.tipo === 'mapa') fundo = { tipo: 'mapa', modo: cena.fundo.modo }; else { const src = imgs.get(cena.fundo.key); if (src) fundo = { tipo: 'imagem', src, w: cena.fundo.w, h: cena.fundo.h }; else faltam.push(cena.fundo.key); } }
-    visor.definirFundo(fundo);
+    if (cena.fundo) {
+      if (cena.fundo.tipo === 'mapa') fundo = { tipo: 'mapa', modo: cena.fundo.modo };
+      else if (cena.fundo.tipo === 'video') {
+        const src = cena.fundo.url || (cena.fundo.key ? vids.get(cena.fundo.key) : '');
+        if (src || cena.fundo.yt) fundo = { tipo: 'video', src: src || '', yt: cena.fundo.yt || '', w: cena.fundo.w, h: cena.fundo.h, playing: !!cena.fundo.playing, tempo: cena.fundo.tempo || 0, loop: !!cena.fundo.loop, mudo: videoMudo, seq: cena.fundo.seq || 0 };
+        else if (cena.fundo.key) pedirVideo(cena.fundo.key);
+      } else {
+        const src = imgs.get(cena.fundo.key);
+        if (src) fundo = { tipo: 'imagem', src, w: cena.fundo.w, h: cena.fundo.h, gif: !!cena.fundo.gif };
+        else faltam.push(cena.fundo.key);
+      }
+    }
+    visor.definirFundo(fundo); atualizarBotaoSom();
     visor.definirTokens(cena.tokens.map((t) => { const src = t.k ? imgs.get(t.k) : ''; if (t.k && !src) faltam.push(t.k); return { ...t, img: src || '', meu: t.tp === 'h' && !!meuNome() && String(t.nome).trim() === meuNome() }; }));
     visor.definirTracos(cena.desenhos || []);
     pedir(faltam); $('#cena-titulo').textContent = cena.titulo || 'Cena';
@@ -129,7 +163,12 @@
 
   RedeUI.on('cena', (env) => {
     gmId = env.de; const nova = !cena || cena.id !== env.d.id; cena = env.d; aplicar(); avisoConexao(); pintarAtq();
-    const marca = JSON.stringify([env.d.id, env.d.fundo]); if (marca !== ultimaCena) { ultimaCena = marca; if ($('#vista-cenas').hidden) RedeUI.aviso('O Historiador mostrou uma cena. Abra a aba Cenas.'); }
+    const marca = JSON.stringify([env.d.id, env.d.fundo && { tipo: env.d.fundo.tipo, key: env.d.fundo.key, url: env.d.fundo.url, yt: env.d.fundo.yt, modo: env.d.fundo.modo }]); if (marca !== ultimaCena) { ultimaCena = marca; if ($('#vista-cenas').hidden) RedeUI.aviso('O Historiador mostrou uma cena. Abra a aba Cenas.'); }
+  });
+  RedeUI.on('cena-video', (env) => {
+    const d = env.d || {}; if (!cena || !cena.fundo || cena.fundo.tipo !== 'video') return;
+    cena.fundo.playing = !!d.playing; cena.fundo.tempo = d.tempo; cena.fundo.loop = !!d.loop; cena.fundo.seq = d.seq;
+    visor.controlarVideo({ playing: !!d.playing, tempo: d.tempo, loop: !!d.loop, mudo: videoMudo, seq: d.seq });
   });
   RedeUI.on('cena-img', (env) => { imgs.set(env.d.key, env.d.src); aplicar(); });
   RedeUI.on('cena-fim', () => { cena = null; ultimaCena = ''; aplicar(); avisoConexao(); });

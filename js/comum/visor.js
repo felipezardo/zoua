@@ -1,4 +1,4 @@
-// ============ Visor de cena: fundo (mapa ou imagem) com zoom e arrasto, e tokens por cima ============
+// ============ Visor de cena: fundo (mapa, imagem, GIF ou vídeo) com zoom e arrasto, e tokens por cima ============
 // Usado pelo Historiador (modo de edição: arrasta os tokens) e pelos jogadores (somente leitura).
 (() => {
   const MAPAS = { jogadores: 'assets/eriador.webp', historiador: 'assets/eriador-historiador.webp' };
@@ -17,14 +17,17 @@
     if (!e.ok && aoCarregar) (e.cbs = e.cbs || []).push(aoCarregar);
     return e.ok ? e.img : null;
   }
+  const isGif = (f) => !!(f && f.tipo === 'imagem' && (f.gif || /^data:image\/gif/i.test(f.src || '') || /\.gif(\?|#|$)/i.test(f.src || '')));
+  const usaCamada = (f) => !!(f && (f.tipo === 'video' || isGif(f)));
   const corPct = (p) => (p > 60 ? '#3f9a45' : p > 30 ? '#c9902a' : '#b3322c');
   const iniciais = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
   window.criarVisor = function (raiz, opc = {}) {
-    raiz.classList.add('visor'); raiz.innerHTML = '<canvas tabindex="0" role="img" aria-label="Cena com mapa ou imagem e tokens. Arraste para mover, use dois dedos ou a roda do mouse para o zoom."></canvas><div class="visor-msg" hidden></div>';
-    const cv = raiz.querySelector('canvas'), ctx = cv.getContext('2d'), msg = raiz.querySelector('.visor-msg');
+    raiz.classList.add('visor'); raiz.innerHTML = '<div class="visor-camada" aria-hidden="true"></div><canvas tabindex="0" role="img" aria-label="Cena com mapa, imagem ou vídeo e tokens. Arraste para mover, use dois dedos ou a roda do mouse para o zoom."></canvas><div class="visor-msg" hidden></div>';
+    const camada = raiz.querySelector('.visor-camada'), cv = raiz.querySelector('canvas'), ctx = cv.getContext('2d'), msg = raiz.querySelector('.visor-msg');
     let vw = 0, vh = 0, dpr = 1, k = 0.1, tx = 0, ty = 0, fundo = null, tokens = [], sel = null, quadro = 0, iniciado = false, vistaPendente = null;
     let tracos = [], modo = null, tracando = null, apagando = null; // desenhos do Historiador sobre a cena (coordenadas da imagem)
+    let midiaEl = null, ultimoSeq = null;
     const V = { opc };
     const dims = () => (fundo ? [fundo.w, fundo.h] : [1000, 700]);
     const kMin = () => { const [w, h] = dims(); return Math.min(vw / w, vh / h) || 0.1; };
@@ -32,11 +35,23 @@
     function limitar() { const [w, h] = dims(); k = Math.min(kMax(), Math.max(kMin(), k)); const a = w * k, b = h * k; tx = a <= vw ? (vw - a) / 2 : Math.min(0, Math.max(vw - a, tx)); ty = b <= vh ? (vh - b) / 2 : Math.min(0, Math.max(vh - b, ty)); }
     const tamBase = () => (fundo && fundo.tipo === 'mapa' ? 96 : Math.max(40, dims()[0] / 18));
     const raioTk = (t) => Math.max(9, (tamBase() * (t.esc || 1) * k) / 2);
+    function posicionarMidia() {
+      if (!midiaEl || !fundo) return;
+      midiaEl.style.width = fundo.w + 'px'; midiaEl.style.height = fundo.h + 'px';
+      midiaEl.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+    }
+    const yp = (f, a) => { if (midiaEl && midiaEl.tagName === 'IFRAME' && midiaEl.contentWindow) midiaEl.contentWindow.postMessage(JSON.stringify({ event: 'command', func: f, args: a || [] }), '*'); };
+    function limparMidia() {
+      if (!midiaEl) return;
+      if (midiaEl.tagName === 'VIDEO') { midiaEl.pause(); midiaEl.removeAttribute('src'); try { midiaEl.load(); } catch {} }
+      midiaEl.remove(); midiaEl = null; ultimoSeq = null;
+    }
     function desenhar() {
       cancelAnimationFrame(quadro);
       quadro = requestAnimationFrame(() => {
-        if (!vw) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#d9cbab'; ctx.fillRect(0, 0, vw, vh);
-        if (fundo) { const src = fundo.tipo === 'mapa' ? MAPAS[fundo.modo] || MAPAS.jogadores : fundo.src; const im = imagem(src, desenhar); if (im) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, tx, ty, fundo.w * k, fundo.h * k); } }
+        if (!vw) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (usaCamada(fundo)) { ctx.clearRect(0, 0, vw, vh); posicionarMidia(); }
+        else { ctx.fillStyle = '#d9cbab'; ctx.fillRect(0, 0, vw, vh); if (fundo) { const src = fundo.tipo === 'mapa' ? MAPAS[fundo.modo] || MAPAS.jogadores : fundo.src; const im = imagem(src, desenhar); if (im) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, tx, ty, fundo.w * k, fundo.h * k); } } }
         msg.hidden = !!fundo; if (!fundo) msg.textContent = opc.vazio || 'Nenhuma cena em exibição.';
         desenharTracos();
         const ordem = tokens.slice().sort((a, b) => (a.id === sel) - (b.id === sel));
@@ -77,10 +92,60 @@
     V.irPara = (vista) => { if (!vista) return; if (!vw) { vistaPendente = vista; return; } k = vw / Math.max(50, vista.larg); tx = vw / 2 - vista.cx * k; ty = vh / 2 - vista.cy * k; limitar(); desenhar(); };
     V.ajustar = () => { k = kMin(); tx = ty = 0; limitar(); desenhar(); };
     V.centro = () => { const v = V.vista(); return [v.cx, v.cy]; };
+    V.controlarVideo = ({ playing, tempo, loop, mudo, seq } = {}) => {
+      if (seq != null) ultimoSeq = seq;
+      if (!midiaEl) return;
+      if (midiaEl.tagName === 'IFRAME') {
+        if (typeof mudo === 'boolean') yp(mudo ? 'mute' : 'unMute');
+        if (typeof tempo === 'number' && isFinite(tempo) && (tempo === 0 || playing)) yp('seekTo', [Math.max(0, tempo), true]);
+        if (playing === true) yp('playVideo');
+        else if (playing === false) yp('pauseVideo');
+        return;
+      }
+      if (midiaEl.tagName !== 'VIDEO') return;
+      if (typeof loop === 'boolean') midiaEl.loop = loop;
+      if (typeof mudo === 'boolean') midiaEl.muted = mudo;
+      if (typeof tempo === 'number' && isFinite(tempo) && Math.abs(midiaEl.currentTime - tempo) > 0.35) {
+        try { midiaEl.currentTime = Math.max(0, tempo); } catch {}
+      }
+      if (playing) {
+        const p = midiaEl.play();
+        if (p && p.catch) p.catch(() => {
+          if (!midiaEl.muted) { midiaEl.muted = true; midiaEl.play().catch(() => {}); opc.aoVideoBloqueado && opc.aoVideoBloqueado(true); }
+        });
+      } else if (playing === false) { midiaEl.pause(); }
+    };
+    V.videoEstado = () => (midiaEl && midiaEl.tagName === 'VIDEO' ? { paused: midiaEl.paused, currentTime: midiaEl.currentTime, muted: midiaEl.muted, loop: midiaEl.loop } : null);
     V.definirFundo = (f) => {
-      const nova = f ? (f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo, w: MAPA_W, h: MAPA_H } : f) : null;
-      const ch = (x) => (!x ? '' : x.tipo === 'mapa' ? 'mapa' : 'img:' + (x.src || '').length + ':' + x.w + ':' + x.h), trocou = ch(nova) !== ch(fundo);
-      fundo = nova; if (trocou) { iniciado = false; ajustarTamanho(); } desenhar();
+      const nova = f ? (f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo, w: MAPA_W, h: MAPA_H } : { ...f }) : null;
+      const ch = (x) => (!x ? '' : x.tipo === 'mapa' ? 'mapa' : (x.tipo === 'video' ? (x.yt ? 'yt:' + x.yt + ':' + !!x.loop : 'vid:' + (x.src || '')) : (isGif(x) ? 'gif:' : 'img:') + (x.src || '')) + ':' + x.w + ':' + x.h), trocou = ch(nova) !== ch(fundo);
+      fundo = nova;
+      if (trocou) {
+        limparMidia();
+        if (nova && nova.tipo === 'video' && nova.yt) {
+          const id = encodeURIComponent(nova.yt);
+          const fr = document.createElement('iframe'); fr.className = 'visor-midia'; fr.title = 'Vídeo da cena';
+          fr.allow = 'autoplay; encrypted-media; picture-in-picture'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; fr.setAttribute('frameborder', '0');
+          const orig = /^https?:$/i.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
+          fr.src = `https://www.youtube.com/embed/${id}?autoplay=${nova.playing ? 1 : 0}&controls=0&enablejsapi=1&playsinline=1&rel=0${orig}${nova.loop ? `&loop=1&playlist=${id}` : ''}`;
+          fr.onload = () => { if (fundo === nova) V.controlarVideo({ playing: !!nova.playing, mudo: !!nova.mudo, seq: nova.seq }); };
+          camada.appendChild(fr); midiaEl = fr; ultimoSeq = nova.seq || 0;
+        } else if (nova && nova.tipo === 'video' && nova.src) {
+          const v = document.createElement('video'); v.className = 'visor-midia'; v.playsInline = true; v.preload = 'auto';
+          v.loop = !!nova.loop; v.muted = !!nova.mudo; v.src = nova.src;
+          v.addEventListener('ended', () => { opc.aoVideoFim && opc.aoVideoFim(); });
+          v.addEventListener('loadedmetadata', () => { if (fundo === nova && (!nova.w || !nova.h) && v.videoWidth) { nova.w = v.videoWidth; nova.h = v.videoHeight; ajustarTamanho(); } });
+          camada.appendChild(v); midiaEl = v;
+          V.controlarVideo(nova);
+        } else if (nova && isGif(nova) && nova.src) {
+          const im = document.createElement('img'); im.className = 'visor-midia'; im.alt = ''; im.src = nova.src;
+          camada.appendChild(im); midiaEl = im;
+        }
+        iniciado = false; ajustarTamanho();
+      } else if (nova && nova.tipo === 'video' && nova.seq != null && nova.seq !== ultimoSeq) {
+        V.controlarVideo(nova);
+      }
+      desenhar();
     };
     V.definirTokens = (l) => { tokens = l.map((t) => { const n = { ...t }; if (arrasto && n.id === arrasto.id) { const o = tokens.find((q) => q.id === n.id); if (o) { n.x = o.x; n.y = o.y; } } return n; }); desenhar(); };
     V.selecionar = (id) => { sel = id; desenhar(); };
