@@ -1,10 +1,13 @@
-// ============ Cenas do Historiador: mapa, imagem, GIF ou vídeo com tokens por cima, mostrado aos jogadores ============
+// ============ Cenas do Historiador: mapa ou imagem com tokens por cima, mostrado aos jogadores ============
 (() => {
   const C = () => mesa.cena, esc2 = esc;
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); };
-  const imgPorKey = new Map(), blobPorKey = new Map(), urlCache = new Map();
-  const LIMITE_VID = 5 * 1048576;
-  let visor = null, sel = null, tSync, tVista;
+  const imgPorKey = new Map(); let visor = null, sel = null, tSync, tVista;
+  // GIF/vídeo da biblioteca: o endereço blob: de cada arquivo é criado uma vez por sessão; a chave na nuvem é estável por item
+  const urlsLib = new Map(), midiasOk = new Set(), midiaSubindo = new Map();
+  const srcMidia = (it) => { if (it.url) return it.url; if (!urlsLib.has(it.id)) urlsLib.set(it.id, URL.createObjectURL(it.blob)); return urlsLib.get(it.id); };
+  const chaveMidia = (f) => 'm' + f.lib;
+  const rotuloMidia = (o) => (o && o.tipo === 'video' ? (/^image\//.test(o.mime || '') ? 'GIF' : 'Vídeo') : '');
   C().ativa = false; // a cena sempre volta oculta ao abrir a página
   C().aoVivo = true; // a vista do Historiador sempre acompanha os jogadores (sem botão de "levar até aqui")
 
@@ -17,32 +20,25 @@
   }
   // número de iniciativa no token (só com o combate em andamento): a ordem de resolução da Mesa
   const tokensGM = () => { const om = {}; if (mesa.combate && mesa.combate.ativo) ordemCombate().forEach(([tp, e], i) => { om[tp + ':' + e.id] = i + 1; }); return C().tokens.map(resolver).filter(Boolean).map((t) => { const e = entidade(t.tp, t.ref); return { ...t, ord: om[t.tp + ':' + t.ref] || 0, agiu: !!(e && e.agiu) }; }); };
-  const fundoLocal = () => {
-    const f = C().fundo;
-    if (!f || f.tipo === 'nenhum') return null;
-    if (f.tipo === 'mapa') return { tipo: 'mapa', modo: f.modo };
-    if (f.tipo === 'video') return { tipo: 'video', src: f.src, yt: f.yt || '', w: f.w, h: f.h, playing: !!f.playing, loop: !!f.loop, tempo: f.tempo || 0, mudo: !!f.mudo, seq: f.seq || 0 };
-    return { tipo: 'imagem', src: f.src, w: f.w, h: f.h, gif: !!f.gif };
-  };
+  const fundoLocal = () => { const f = C().fundo; return !f || f.tipo === 'nenhum' ? null : f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo } : f.tipo === 'video' ? (f.src ? { tipo: 'video', src: f.src, w: f.w, h: f.h, mime: f.mime, loop: f.loop !== false } : null) : { tipo: 'imagem', src: f.src, w: f.w, h: f.h }; };
 
   // ---------- estrutura ----------
   function montar() {
     $('#v-cenas').innerHTML = `<header class="mesa-topo"><h2>Cenas</h2><div class="acoes"><button type="button" id="cena-proj" aria-pressed="false">Mostrar cena</button></div></header>
-      <section class="cena-fila" aria-label="Imagens e vídeos da cena"><div class="fila-topo"><h3>Imagens e vídeos</h3><div class="mus-add fila-add"><label class="btn-arq">Adicionar mídia<input type="file" id="bib-arq" accept="image/*,video/*" multiple hidden></label><input id="fila-link" placeholder="…ou cole o link de imagem, GIF, vídeo ou YouTube" autocomplete="off"><button type="button" id="fila-add-link">Adicionar link</button></div></div><p class="nota">Clique numa mídia para mostrá-la aos jogadores na hora, com a mesma vista que você está usando. (Os mapas de Eriador ficam na aba Jornada; vídeos locais até 5 MB vão pela nuvem.)</p><div id="fila-grade" class="bib-grade fila" role="list"></div></section>
+      <section class="cena-fila" aria-label="Imagens, GIFs e vídeos da cena"><div class="fila-topo"><h3>Imagens, GIFs e vídeos</h3><div class="mus-add fila-add"><label class="btn-arq">Adicionar imagens, GIFs ou vídeos<input type="file" id="bib-arq" accept="image/*,video/*" multiple hidden></label><input id="fila-link" placeholder="…ou cole o link de uma imagem, GIF ou vídeo" autocomplete="off"><button type="button" id="fila-add-link">Adicionar link</button></div></div><p class="nota">Clique num item para mostrá-lo aos jogadores na hora, com a mesma vista que você está usando. GIFs e vídeos (até ${Midia.tam(Midia.LIMITE)}) tocam em todas as telas; para arquivos maiores, use o link direto do arquivo (.mp4, .webm ou .gif). (Os mapas de Eriador ficam na aba Jornada.)</p><div id="fila-grade" class="bib-grade fila" role="list"></div></section>
       <section class="cena-fila salvas" aria-label="Cenas salvas"><div class="fila-topo"><h3>Cenas salvas</h3><div class="mus-add"><button type="button" id="cs-salvar">Salvar a cena atual</button></div></div><p class="nota">Guarda o fundo, os tokens e os desenhos de agora para abrir depois com um clique (se a cena estiver sendo mostrada, os jogadores já veem a nova).</p><ul id="cs-lista" class="mus-faixas"></ul></section>
       <section class="cena-fila trilha" aria-label="Trilha sonora"><div class="fila-topo"><h3>Trilha sonora</h3></div><div id="cena-trilha-corpo"></div></section>
       <div class="cena-barra"><label class="cond-lbl" id="cena-encaixar-l" hidden><input type="checkbox" id="cena-encaixar"> Encaixar nos hexágonos</label><label class="cond-lbl"><input type="checkbox" id="cena-vida"> Mostrar a vida dos adversários</label><label class="cond-lbl"><input type="checkbox" id="cena-mover-livre"> Jogadores movem o próprio token</label>
-        <label class="campo cena-tit">Título<input id="cena-titulo-in" autocomplete="off"></label>
-        <span id="cena-video-ctl" class="cena-video-ctl" hidden><button type="button" id="vid-pp">Executar vídeo</button><button type="button" id="vid-parar" class="sec">Parar</button><label class="cond-lbl"><input type="checkbox" id="vid-loop"> Repetir</label><label class="cond-lbl"><input type="checkbox" id="vid-mudo"> Silenciar aqui</label></span></div>
+        <span class="cena-midia-opc" id="cena-midia-opc" hidden><label class="cond-lbl"><input type="checkbox" id="cena-midia-loop"> Repetir o vídeo</label><label class="cond-lbl"><input type="checkbox" id="cena-midia-som"> Com som para os jogadores</label></span>
+        <label class="campo cena-tit">Título<input id="cena-titulo-in" autocomplete="off"></label></div>
       <div class="cena-grade"><div class="cena-palco"><div id="cena-visor-gm"></div><div id="cena-sel" class="cena-sel" aria-live="polite"></div></div>
         <aside class="cena-lado"><h3>Colocar na cena</h3><div id="cena-paleta"></div><div id="cena-combate-gm" class="cena-combate-gm"></div><h3>Rolagens da mesa</h3><ol id="cena-feed-gm" class="rede-feed-lista cena-feed"></ol></aside></div>`;
-    visor = criarVisor($('#cena-visor-gm'), { editavel: true, vazio: 'Escolha um fundo e coloque os tokens.', encaixar: () => C().encaixar,
+    visor = criarVisor($('#cena-visor-gm'), { editavel: true, vazio: 'Escolha um fundo e coloque os tokens.', encaixar: () => C().encaixar, controlaMidia: true, midiaMudoPadrao: true, aoMidia: enviarEstadoMidia,
       aoSelecionar: (id) => { sel = id; renderSel(); }, aoAbrir: (id) => { const t = C().tokens.find((x) => x.id === id); if (t) abrirToken(t.tp, t.ref); },
       aoMover: (id, x, y) => { const t = C().tokens.find((q) => q.id === id); if (t) { t.x = x; t.y = y; salvar(); sincronizar(); } },
       aoTraco: (t) => { const c = C(); c.desenhos = (c.desenhos || []).concat([t]).slice(-250); salvar(); sincronizar(true); },
       aoApagar: (ids) => { const c = C(); c.desenhos = (c.desenhos || []).filter((t) => !ids.includes(t.id)); salvar(); sincronizar(true); },
-      aoVista: () => { if (C().aoVivo) { clearTimeout(tVista); tVista = setTimeout(() => sincronizar(), 250); } },
-      aoVideoFim: () => { const f = C().fundo; if (f && f.tipo === 'video' && f.playing && !f.loop) { f.playing = false; f.tempo = 0; salvar(); renderVideoCtl(); } } });
+      aoVista: () => { if (C().aoVivo) { clearTimeout(tVista); tVista = setTimeout(() => sincronizar(), 250); } } });
     reidratarFundo(); visor.definirTracos(C().desenhos || []); montarFerramentas(); renderSalvas(); Palco.ligar($('#cena-visor-gm'), visor, { chave: 'gm', grade: $('#v-cenas .cena-grade') });
     RedeUI.montarFeed($('#cena-feed-gm'));
     atualizar(); carregarBib(); if (window.desenharMusica) desenharMusica();
@@ -50,19 +46,13 @@
   RedeUI.feedVisivel = () => !$('#v-cenas').hidden;
 
   // ---------- atualização da tela ----------
-  function renderVideoCtl() {
-    const box = $('#cena-video-ctl'); if (!box) return;
-    const f = C().fundo, vid = !!(f && f.tipo === 'video');
-    box.hidden = !vid; if (!vid) return;
-    const pp = $('#vid-pp'); pp.textContent = f.playing ? 'Pausar vídeo' : 'Executar vídeo'; pp.classList.toggle('on', !!f.playing);
-    $('#vid-loop').checked = !!f.loop; $('#vid-mudo').checked = !!f.mudo;
-  }
   function atualizar() {
     if (!visor) return; const c = C();
-    renderFila(); renderVideoCtl();
+    renderFila();
     $('#cena-proj').setAttribute('aria-pressed', String(c.ativa)); $('#cena-proj').textContent = c.ativa ? 'Esconder cena' : 'Mostrar cena'; $('#cena-proj').classList.toggle('on', c.ativa);
     const set = (id, v) => { const e = $('#' + id); if (e && e !== document.activeElement) e.checked = v; };
     set('cena-encaixar', c.encaixar); set('cena-vida', c.mostrarVida); set('cena-mover-livre', c.moverLivre); set('cena-ao-vivo', c.aoVivo); if ($('#cena-titulo-in') !== document.activeElement) $('#cena-titulo-in').value = c.titulo;
+    const fv = c.fundo && c.fundo.tipo === 'video' && rotuloMidia(c.fundo) === 'Vídeo' ? c.fundo : null; $('#cena-midia-opc').hidden = !fv; if (fv) { set('cena-midia-loop', fv.loop !== false); set('cena-midia-som', !!fv.som); }
     visor.definirFundo(fundoLocal()); visor.definirTokens(tokensGM()); renderPaleta(); renderSel(); renderCombateGM();
   }
   function renderPaleta() {
@@ -88,46 +78,6 @@
     salvar(); atualizar(); sincronizar();
   }
   function lerImagem(file, max) { return reduzirImagem(file, max).then((src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok({ src, w: im.width, h: im.height }); im.onerror = no; im.src = src; })); }
-  function lerGif(file) {
-    return new Promise((ok, no) => {
-      const fr = new FileReader();
-      fr.onload = () => {
-        const src = String(fr.result || ''), im = new Image();
-        im.onload = async () => { const mini = await Biblioteca.miniatura(src); ok({ src, w: im.naturalWidth || im.width, h: im.naturalHeight || im.height, mini: mini || src }); };
-        im.onerror = no; im.src = src;
-      };
-      fr.onerror = no; fr.readAsDataURL(file);
-    });
-  }
-  function lerVideo(fonte, isUrl) {
-    return new Promise((ok, no) => {
-      const url = isUrl ? fonte : URL.createObjectURL(fonte), v = document.createElement('video');
-      let feito = false;
-      const limpar = () => { if (!isUrl) URL.revokeObjectURL(url); v.removeAttribute('src'); try { v.load(); } catch {} };
-      const concluir = (mini) => {
-        if (feito) return; feito = true; clearTimeout(tm);
-        const w = v.videoWidth || 1280, h = v.videoHeight || 720; limpar(); ok({ w, h, mini });
-      };
-      const falhar = () => { if (feito) return; feito = true; clearTimeout(tm); limpar(); no(new Error('video')); };
-      const tm = setTimeout(() => { if (v.videoWidth) concluir(''); else falhar(); }, 8000);
-      v.muted = true; v.playsInline = true; v.preload = 'auto';
-      if (isUrl) v.crossOrigin = 'anonymous';
-      const capturar = () => {
-        let mini = '';
-        try {
-          const w = v.videoWidth || 1280, h = v.videoHeight || 720, k = Math.min(1, 220 / Math.max(w, h)), c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); mini = c.toDataURL('image/jpeg', 0.7);
-        } catch {}
-        concluir(mini);
-      };
-      v.onloadeddata = () => { if (v.duration && v.duration > 0.25) { v.onseeked = capturar; try { v.currentTime = 0.1; } catch { capturar(); } } else capturar(); };
-      v.onerror = falhar; v.src = url;
-    });
-  }
-  function enviarVideoEstado(f) {
-    if (C().ativa && redeOn()) Rede.enviar('cena-video', { playing: !!f.playing, tempo: f.tempo || 0, loop: !!f.loop, seq: f.seq || 0 });
-  }
   document.addEventListener('click', (e) => {
     const t = e.target;
     const f = t.closest('[data-fundo]'); if (f) { const k = f.dataset.fundo; if (k === 'imagem') { abrirBibImg(); } else { const antes = C().fundo; C().fundo = k === 'nenhum' ? { tipo: 'nenhum' } : { tipo: 'mapa', modo: k }; fundoMudou(antes); salvar(); mostrar(); } return; }
@@ -135,46 +85,40 @@
     const s = t.closest('[data-csel]'); if (s) { const tk = C().tokens.find((x) => x.id === sel); if (!tk) return; const k = s.dataset.csel;
       if (k === 'abrir') abrirToken(tk.tp, tk.ref); else if (k === 'maior') tk.esc = Math.min(4, +((tk.esc || 1) + 0.25).toFixed(2)); else if (k === 'menor') tk.esc = Math.max(0.5, +((tk.esc || 1) - 0.25).toFixed(2)); else if (k === 'ocultar') tk.oculto = !tk.oculto; else if (k === 'remover') { C().tokens = C().tokens.filter((x) => x.id !== sel); sel = null; visor.selecionar(null); }
       salvar(); atualizar(); sincronizar(); return; }
-    if (t.id === 'vid-pp') { const fd = C().fundo; if (!fd || fd.tipo !== 'video') return; const st = visor.videoEstado(); fd.playing = !fd.playing; fd.tempo = st ? st.currentTime : (fd.tempo || 0); fd.seq = (fd.seq || 0) + 1; visor.controlarVideo({ playing: fd.playing, tempo: fd.tempo, loop: !!fd.loop, mudo: !!fd.mudo, seq: fd.seq }); salvar(); renderVideoCtl(); enviarVideoEstado(fd); return; }
-    if (t.id === 'vid-parar') { const fd = C().fundo; if (!fd || fd.tipo !== 'video') return; fd.playing = false; fd.tempo = 0; fd.seq = (fd.seq || 0) + 1; visor.controlarVideo({ playing: false, tempo: 0, loop: !!fd.loop, mudo: !!fd.mudo, seq: fd.seq }); salvar(); renderVideoCtl(); enviarVideoEstado(fd); return; }
     if (t.id === 'cena-proj') { C().ativa = !C().ativa; if (C().ativa) { if (!redeOn()) { C().ativa = false; RedeUI.aviso('Conecte-se a uma sala (botão de sinal na barra) para mostrar a cena aos jogadores.'); RedeUI.abrirConexao(); } else { enviarCena(); Rede.enviar('cena-foco', { vista: visor.vista() }); RedeUI.aviso('Cena visível para os jogadores.'); } } else if (redeOn()) { Rede.enviar('cena-fim', {}); RedeUI.aviso('Cena oculta dos jogadores.'); } atualizar(); return; }
   });
   document.addEventListener('change', async (e) => {
     const t = e.target;
     if (t.id === 'cena-encaixar') { C().encaixar = t.checked; salvar(); } else if (t.id === 'cena-vida') { C().mostrarVida = t.checked; salvar(); sincronizar(); } else if (t.id === 'cena-ao-vivo') { C().aoVivo = t.checked; salvar(); sincronizar(); } else if (t.id === 'cena-mover-livre') { C().moverLivre = t.checked; salvar(); sincronizar(true); RedeUI.aviso(t.checked ? 'Os jogadores agora movem o próprio token.' : 'Só você move os tokens.'); }
     else if (t.id === 'cena-titulo-in') { C().titulo = t.value.trim() || 'Cena'; salvar(); sincronizar(); }
-    else if (t.id === 'vid-loop') { const fd = C().fundo; if (!fd || fd.tipo !== 'video') return; const st = visor.videoEstado(); fd.loop = t.checked; fd.tempo = st ? st.currentTime : (fd.tempo || 0); fd.seq = (fd.seq || 0) + 1; visor.controlarVideo({ loop: fd.loop, seq: fd.seq }); salvar(); enviarVideoEstado(fd); }
-    else if (t.id === 'vid-mudo') { const fd = C().fundo; if (!fd || fd.tipo !== 'video') return; fd.mudo = t.checked; visor.controlarVideo({ mudo: fd.mudo }); salvar(); }
+    else if (t.id === 'cena-midia-loop' || t.id === 'cena-midia-som') { const f = C().fundo; if (f && f.tipo === 'video') { if (t.id === 'cena-midia-loop') f.loop = t.checked; else f.som = t.checked; salvar(); atualizar(); sincronizar(true); } }
   });
 
   // ---------- sincronização com os jogadores ----------
-  // a mesa guardada não repete a imagem/vídeo de fundo: ao abrir, ela volta da biblioteca (ou do arquivo de mesa, que é completo)
-  async function hidratarItemFundo(f, it) {
-    if (it.tipo === 'video') {
-      if (it.blob) {
-        let u = urlCache.get(it.id); if (!u) { u = URL.createObjectURL(it.blob); urlCache.set(it.id, u); }
-        f.src = u; f.local = true; f.tam = it.tam || it.blob.size; blobPorKey.set(chaveVideo(it.id), it.blob);
-      } else { f.src = it.src; f.yt = it.yt || ''; f.local = false; }
-    } else { f.src = it.src; f.gif = !!it.gif; }
-  }
+  // a mesa guardada não repete a imagem de fundo: ao abrir, ela volta da biblioteca (ou do arquivo de mesa, que é completo)
   function reidratarFundo() {
-    const f = C().fundo; if (!f || (f.tipo !== 'imagem' && f.tipo !== 'video') || f.src || !f.lib || !window.Biblioteca) return;
-    Biblioteca.obter(f.lib).then(async (it) => { if (it && C().fundo === f) { await hidratarItemFundo(f, it); atualizar(); } else if (!it && C().fundo === f) { C().fundo = { tipo: 'nenhum' }; salvar(); atualizar(); RedeUI.aviso('A mídia de fundo da cena não está mais na biblioteca deste navegador.'); } }).catch(() => {});
+    const f = C().fundo;
+    if (f && f.tipo === 'video' && !f.src) { // GIF/vídeo: o endereço blob: não sobrevive ao recarregar; refaz a partir da biblioteca (ou do link)
+      if (f.url) { f.src = f.url; return; } if (!f.lib || !window.Biblioteca) return;
+      Biblioteca.obter(f.lib).then((it) => { if (C().fundo !== f) return; if (it && it.blob) { f.src = srcMidia(it); atualizar(); } else { C().fundo = { tipo: 'nenhum' }; salvar(); atualizar(); RedeUI.aviso('O GIF ou vídeo de fundo da cena não está mais na biblioteca deste navegador.'); } }).catch(() => {}); return;
+    }
+    if (!f || f.tipo !== 'imagem' || f.src || !f.lib || !window.Biblioteca) return;
+    Biblioteca.obter(f.lib).then((it) => { if (it && C().fundo === f) { f.src = it.src; atualizar(); } else if (!it && C().fundo === f) { C().fundo = { tipo: 'nenhum' }; salvar(); atualizar(); RedeUI.aviso('A imagem de fundo da cena não está mais na biblioteca deste navegador.'); } }).catch(() => {});
   }
 
   // ---------- cenas salvas: preparar antes da sessão e abrir com um clique ----------
   const clonar = (o) => JSON.parse(JSON.stringify(o));
-  const fundoSemSrc = (f) => { const c = clonar(f || { tipo: 'nenhum' }); if ((c.tipo === 'imagem' || c.tipo === 'video') && c.lib) delete c.src; return c; };
+  const fundoSemSrc = (f) => { const c = clonar(f || { tipo: 'nenhum' }); if (c.tipo === 'imagem' && c.lib) delete c.src; if (c.tipo === 'video' && String(c.src || '').startsWith('blob:')) delete c.src; return c; };
   const salvaDe = (id) => (mesa.cenas || []).find((x) => x.id === id);
   function instantaneo(idAntigo) { const c = C(); return { id: idAntigo || 's' + Math.random().toString(36).slice(2, 8), titulo: c.titulo || 'Cena', fundo: fundoSemSrc(c.fundo), tokens: clonar(c.tokens), desenhos: clonar(c.desenhos || []), atualizada: Date.now() }; }
   function renderSalvas() {
     const ul = $('#cs-lista'); if (!ul) return; const l = mesa.cenas || [];
-    ul.innerHTML = l.length ? l.map((s) => `<li class="mus-faixa"><button type="button" class="mus-play" data-cs="abrir" data-id="${esc2(s.id)}" aria-label="Abrir a cena ${esc2(s.titulo)}">▶</button><span class="mus-nome">${esc2(s.titulo)}</span><small>${s.tokens.length} token${s.tokens.length === 1 ? '' : 's'}${(s.desenhos || []).length ? ' · desenhos' : ''}${s.fundo && s.fundo.tipo === 'video' ? ' · vídeo' : s.fundo && s.fundo.tipo === 'imagem' ? (s.fundo.gif ? ' · GIF' : ' · imagem') : ''}</small><button type="button" class="mini-b" data-cs="atualizar" data-id="${esc2(s.id)}" title="Substituir esta cena guardada pela cena atual">Atualizar</button><button type="button" class="mus-x" data-cs="excluir" data-id="${esc2(s.id)}" aria-label="Excluir a cena ${esc2(s.titulo)}">×</button></li>`).join('') : '<li class="nota">Nenhuma cena salva ainda. Monte uma cena, dê um nome em "Título" e use "Salvar a cena atual".</li>';
+    ul.innerHTML = l.length ? l.map((s) => `<li class="mus-faixa"><button type="button" class="mus-play" data-cs="abrir" data-id="${esc2(s.id)}" aria-label="Abrir a cena ${esc2(s.titulo)}">▶</button><span class="mus-nome">${esc2(s.titulo)}</span><small>${s.tokens.length} token${s.tokens.length === 1 ? '' : 's'}${(s.desenhos || []).length ? ' · desenhos' : ''}${s.fundo && s.fundo.tipo === 'imagem' ? ' · imagem' : ''}${s.fundo && s.fundo.tipo === 'video' ? ' · ' + rotuloMidia(s.fundo).toLowerCase() : ''}</small><button type="button" class="mini-b" data-cs="atualizar" data-id="${esc2(s.id)}" title="Substituir esta cena guardada pela cena atual">Atualizar</button><button type="button" class="mus-x" data-cs="excluir" data-id="${esc2(s.id)}" aria-label="Excluir a cena ${esc2(s.titulo)}">×</button></li>`).join('') : '<li class="nota">Nenhuma cena salva ainda. Monte uma cena, dê um nome em "Título" e use "Salvar a cena atual".</li>';
   }
   async function abrirSalva(id) {
     const s = salvaDe(id); if (!s) return; const c = C(), f = clonar(s.fundo);
-    if ((f.tipo === 'imagem' || f.tipo === 'video') && !f.src && f.lib) { const it = window.Biblioteca ? await Biblioteca.obter(f.lib).catch(() => null) : null; if (it) await hidratarItemFundo(f, it); else { f.tipo = 'nenhum'; delete f.lib; RedeUI.aviso('A mídia desta cena não está mais na biblioteca; ela abre sem fundo.'); } }
-    if (f.tipo === 'video') { f.playing = false; f.tempo = 0; f.seq = (f.seq || 0) + 1; }
+    if (f.tipo === 'imagem' && !f.src && f.lib) { const it = window.Biblioteca ? await Biblioteca.obter(f.lib).catch(() => null) : null; if (it) f.src = it.src; else { f.tipo = 'nenhum'; delete f.lib; RedeUI.aviso('A imagem desta cena não está mais na biblioteca; ela abre sem fundo.'); } }
+    if (f.tipo === 'video' && !f.src) { if (f.url) f.src = f.url; else { const it = f.lib && window.Biblioteca ? await Biblioteca.obter(f.lib).catch(() => null) : null; if (it && it.blob) f.src = srcMidia(it); else { f.tipo = 'nenhum'; delete f.lib; RedeUI.aviso('O GIF ou vídeo desta cena não está mais na biblioteca; ela abre sem fundo.'); } } }
     c.id = 'c' + Math.random().toString(36).slice(2, 7); c.titulo = s.titulo; c.fundo = f; c.tokens = clonar(s.tokens).filter((t) => entidade(t.tp, t.ref)); c.desenhos = clonar(s.desenhos || []);
     visor.definirTracos(c.desenhos); salvar(); atualizar();
     if (c.ativa && redeOn()) mostrar(); else if (c.ativa) RedeUI.aviso('Cena aberta. Conecte-se a uma sala para os jogadores verem.');
@@ -216,128 +160,83 @@
   const identFundo = (f) => (f ? JSON.stringify([f.tipo, f.modo, f.lib, f.w, f.h, (f.src || '').length]) : '');
   function fundoMudou(antes) { if (identFundo(antes) !== identFundo(C().fundo) && (C().desenhos || []).length) { C().desenhos = []; visor.definirTracos([]); } }
 
-  // ---------- fila de mídias: um clique mostra a imagem, GIF ou vídeo aos jogadores ----------
+  // ---------- fila de imagens: um clique mostra a imagem aos jogadores ----------
   let bibImgs = [];
-  const MAPAS = []; // os mapas de Eriador ficam na Jornada; aqui só as mídias do Historiador
-  async function carregarBib() {
-    try {
-      const [imgs, vids] = await Promise.all([Biblioteca.listar('img'), Biblioteca.listar('video')]);
-      bibImgs = imgs.concat(vids).sort((a, b) => b.criado - a.criado);
-    } catch { bibImgs = []; }
-    renderFila();
-  }
+  const MAPAS = []; // os mapas de Eriador ficam na Jornada; aqui só as imagens do Historiador
+  async function carregarBib() { try { const [a, b] = await Promise.all([Biblioteca.listar('img'), Biblioteca.listar('video')]); bibImgs = a.concat(b).sort((x, y) => y.criado - x.criado); } catch { bibImgs = []; } renderFila(); }
   function renderFila() {
     const g = $('#fila-grade'); if (!g) return; const f = C().fundo, mapa = f && f.tipo === 'mapa' ? f.modo : '', lib = f && (f.tipo === 'imagem' || f.tipo === 'video') ? f.lib : '';
     const mapas = MAPAS.map(([k, n, src]) => `<figure class="bib-item${mapa === k ? ' on' : ''}" role="listitem"><button type="button" class="bib-usar" data-fundo="${k}" title="Mostrar aos jogadores: ${n}"><img src="${src}" alt="${n}"></button><figcaption>${n}</figcaption></figure>`);
-    const imgs = bibImgs.map((i) => {
-      const tag = i.tipo === 'video' ? 'Vídeo' : i.gif ? 'GIF' : '';
-      const thumb = i.mini ? `<img src="${esc2(i.mini)}" alt="${esc2(i.nome)}" loading="lazy">` : `<span class="bib-vazio-vid">${tag || 'Vídeo'}</span>`;
-      return `<figure class="bib-item${i.id === lib ? ' on' : ''}" role="listitem"><button type="button" class="bib-usar" data-bib="usar" data-id="${esc2(i.id)}" title="Mostrar aos jogadores: ${esc2(i.nome)}">${thumb}</button>${tag ? `<span class="bib-tag">${tag}</span>` : ''}<figcaption>${esc2(i.nome)}</figcaption><button type="button" class="bib-x" data-bib="del" data-id="${esc2(i.id)}" aria-label="Remover ${esc2(i.nome)} da lista">×</button></figure>`;
-    });
+    const imgs = bibImgs.map((i) => { const tipo = rotuloMidia(i), nome = esc2(i.nome) + (tipo ? ` (${tipo})` : ''); return `<figure class="bib-item${i.id === lib ? ' on' : ''}" role="listitem"><button type="button" class="bib-usar" data-bib="usar" data-id="${esc2(i.id)}" title="Mostrar aos jogadores: ${nome}"><img src="${esc2(i.mini)}" alt="${nome}" loading="lazy"></button>${tipo ? `<span class="bib-tipo" aria-hidden="true">${tipo}</span>` : ''}<figcaption>${esc2(i.nome)}</figcaption><button type="button" class="bib-x" data-bib="del" data-id="${esc2(i.id)}" aria-label="Remover ${esc2(i.nome)} da lista">×</button></figure>`; });
     g.innerHTML = mapas.concat(imgs).join('');
   }
   // Troca o que os jogadores veem (se houver sala) e leva a vista do Historiador junto.
   function mostrar() {
     atualizar();
     if (!redeOn()) { RedeUI.aviso('Fundo trocado. Conecte-se a uma sala (ícone de sinal) para os jogadores verem.'); return; }
-    const f = C().fundo;
-    if (f && f.tipo === 'video' && f.local && (f.tam || 0) > LIMITE_VID) RedeUI.aviso('Vídeo local maior que 5 MB: é exibido só para você. Use um arquivo menor ou um link.');
     C().ativa = true; atualizar(); enviarCena(); Rede.enviar('cena-foco', { vista: visor.vista() });
   }
   async function usarImgBib(id) {
-    const it = await Biblioteca.obter(id); if (!it) return RedeUI.aviso('Mídia não encontrada.');
-    const antes = C().fundo;
-    if (it.tipo === 'video') {
-      const f = { tipo: 'video', w: it.w, h: it.h, lib: it.id, yt: it.yt || '', playing: false, tempo: 0, loop: false, mudo: false, seq: 1 };
-      await hidratarItemFundo(f, it);
-      C().fundo = f;
-    } else {
-      C().fundo = { tipo: 'imagem', src: it.src, w: it.w, h: it.h, lib: it.id, gif: !!it.gif };
-    }
-    fundoMudou(antes); C().tokens.forEach((k) => { k.x = Math.min(k.x, it.w); k.y = Math.min(k.y, it.h); });
+    const it = await Biblioteca.obter(id); if (!it) return RedeUI.aviso('Imagem não encontrada.');
+    if (it.tipo === 'video') return usarMidiaBib(it);
+    const antes = C().fundo; C().fundo = { tipo: 'imagem', src: it.src, w: it.w, h: it.h, lib: it.id }; fundoMudou(antes); C().tokens.forEach((k) => { k.x = Math.min(k.x, it.w); k.y = Math.min(k.y, it.h); });
     salvar(); mostrar();
   }
-  const ytId = (u) => { u = String(u || '').trim(); const m = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : ''; };
+  // GIF ou vídeo: vira o fundo; o arquivo sobe para a nuvem (links externos não precisam subir: cada jogador abre o link)
+  function usarMidiaBib(it) {
+    const antes = C().fundo; C().fundo = { tipo: 'video', lib: it.id, url: it.url || undefined, src: srcMidia(it), w: it.w, h: it.h, mime: it.mime, loop: true, som: false };
+    fundoMudou(antes); C().tokens.forEach((k) => { k.x = Math.min(k.x, it.w); k.y = Math.min(k.y, it.h); }); salvar(); mostrar();
+  }
   async function adicionarLinkImg() {
     const url = ($('#fila-link').value || '').trim(); if (!/^https?:\/\//i.test(url)) return RedeUI.aviso('Cole um endereço que comece com http:// ou https://');
-    const yt = ytId(url);
-    if (yt) {
-      let nome = 'YouTube ' + yt;
-      try { const r = await fetch('https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=' + encodeURIComponent(yt) + '&format=json'); if (r.ok) { const j = await r.json(); if (j && j.title) nome = j.title; } } catch {}
-      await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, src: url, yt, w: 1280, h: 720, mini: 'https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg', criado: Date.now() });
-      $('#fila-link').value = ''; await carregarBib(); return RedeUI.aviso(location.protocol === 'file:' ? 'Vídeo adicionado. Abra o site via servidor (http:// ou https://) para o YouTube reproduzir.' : 'Vídeo do YouTube adicionado.');
-    }
-    const nome = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Mídia').replace(/\.[^.]+$/, '') || 'Mídia';
-    if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(url)) {
-      try { const v = await lerVideo(url, true); await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, src: url, w: v.w, h: v.h, mini: v.mini, criado: Date.now() }); $('#fila-link').value = ''; await carregarBib(); return RedeUI.aviso('Vídeo adicionado.'); }
-      catch { return RedeUI.aviso('Não consegui abrir esse vídeo. Confira o link.'); }
+    if (Midia.ehYoutube(url)) return RedeUI.aviso('Links do YouTube não abrem aqui. Use o link direto de um arquivo .mp4, .webm ou .gif; para o som, a Trilha sonora aceita YouTube.');
+    const tipoM = Midia.tipoUrl(url);
+    if (tipoM) {
+      let m; try { m = await Midia.prepararLink(url); } catch { return RedeUI.aviso(`Não consegui abrir ${tipoM === 'gif' ? 'esse GIF' : 'esse vídeo'}. O link precisa apontar direto para o arquivo.`); }
+      const nome = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Vídeo').replace(/\.[^.]+$/, '') || 'Vídeo';
+      await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, url, mime: m.mime, w: m.w, h: m.h, dur: m.dur, tam: 0, mini: m.mini, criado: Date.now() });
+      $('#fila-link').value = ''; await carregarBib(); return RedeUI.aviso(tipoM === 'gif' ? 'GIF adicionado.' : 'Vídeo adicionado.');
     }
     const dim = await new Promise((ok) => { const im = new Image(); im.onload = () => ok({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => ok(null); im.src = url; });
-    if (dim) {
-      const gif = /\.gif(\?|#|$)/i.test(url);
-      await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'img', nome, src: url, w: dim.w, h: dim.h, mini: url, gif, criado: Date.now() });
-      $('#fila-link').value = ''; await carregarBib(); return RedeUI.aviso(gif ? 'GIF adicionado.' : 'Imagem adicionada.');
-    }
-    try { const v = await lerVideo(url, true); await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, src: url, w: v.w, h: v.h, mini: v.mini, criado: Date.now() }); $('#fila-link').value = ''; await carregarBib(); return RedeUI.aviso('Vídeo adicionado.'); }
-    catch { return RedeUI.aviso('Não consegui abrir essa mídia. Confira o link.'); }
+    if (!dim) return RedeUI.aviso('Não consegui abrir essa imagem. Confira o link.');
+    const nome = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Imagem').replace(/\.[^.]+$/, '') || 'Imagem';
+    await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'img', nome, src: url, w: dim.w, h: dim.h, mini: url, criado: Date.now() });
+    $('#fila-link').value = ''; await carregarBib(); RedeUI.aviso('Imagem adicionada.');
   }
   document.addEventListener('click', async (e) => {
     const t = e.target; if (t.id === 'fila-add-link') return adicionarLinkImg();
     const b = t.closest('[data-bib]'); if (!b) return;
     if (b.dataset.bib === 'usar') usarImgBib(b.dataset.id);
-    else if (b.dataset.bib === 'del') { await Biblioteca.remover(b.dataset.id); urlCache.delete(b.dataset.id); if (C().fundo && C().fundo.lib === b.dataset.id) delete C().fundo.lib; carregarBib(); }
+    else if (b.dataset.bib === 'del') { await Biblioteca.remover(b.dataset.id); if (C().fundo && C().fundo.lib === b.dataset.id) delete C().fundo.lib; carregarBib(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fila-link') { e.preventDefault(); adicionarLinkImg(); } });
   document.addEventListener('change', async (e) => {
     if (e.target.id !== 'bib-arq') return; const fs = [...e.target.files]; e.target.value = ''; let n = 0;
     for (const f of fs) {
-      const ehGif = f.type === 'image/gif' || /\.gif$/i.test(f.name);
-      const ehVid = /^video\//.test(f.type) || /\.(mp4|webm|ogv|mov|m4v)$/i.test(f.name);
-      const ehImg = /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|svg)$/i.test(f.name);
-      if (!ehGif && !ehVid && !ehImg) continue;
-      const nome = f.name.replace(/\.[^.]+$/, '');
-      try {
-        if (ehVid) {
-          const v = await lerVideo(f, false);
-          await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, blob: f, mime: f.type || (/\.webm$/i.test(f.name) ? 'video/webm' : 'video/mp4'), tam: f.size, w: v.w, h: v.h, mini: v.mini, criado: Date.now() });
-          n++;
-        } else if (ehGif) {
-          const g = await lerGif(f);
-          await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'img', nome, src: g.src, w: g.w, h: g.h, mini: g.mini, gif: true, criado: Date.now() });
-          n++;
-        } else {
-          const im = await lerImagem(f, 1280), mini = await Biblioteca.miniatura(im.src);
-          await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'img', nome, src: im.src, w: im.w, h: im.h, mini, criado: Date.now() });
-          n++;
-        }
-      } catch { RedeUI.aviso('Não consegui ler ' + f.name); }
+      const nome = f.name.replace(/\.[^.]+$/, ''); let animado = false;
+      try { animado = Midia.ehVideoArquivo(f) || (/^image\//.test(f.type) && await Midia.animada(f)); } catch {}
+      if (animado) { // GIF animado ou vídeo: vai inteiro, sem virar JPEG parado
+        if (f.size > Midia.LIMITE) { RedeUI.aviso(`${f.name} tem ${Midia.tam(f.size)}; o limite é ${Midia.tam(Midia.LIMITE)}. Reduza o arquivo (menos resolução ou duração) ou use o link direto dele.`); continue; }
+        try { const m = await Midia.preparar(f); await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'video', nome, blob: f, mime: m.mime, tam: f.size, w: m.w, h: m.h, dur: m.dur, mini: m.mini, criado: Date.now() }); n++; }
+        catch { RedeUI.aviso(`Não consegui abrir ${f.name}. Prefira vídeos MP4 (H.264) ou WebM.`); }
+        continue;
+      }
+      if (!/^image\//.test(f.type)) continue;
+      try { const im = await lerImagem(f, 1280), mini = await Biblioteca.miniatura(im.src); await Biblioteca.adicionar({ id: Biblioteca.id(), tipo: 'img', nome, src: im.src, w: im.w, h: im.h, mini, criado: Date.now() }); n++; } catch { RedeUI.aviso('Não consegui ler ' + f.name); }
     }
-    if (n) RedeUI.aviso(`${n} mídia(s) adicionada(s).`); await carregarBib();
+    if (n) RedeUI.aviso(`${n} ${n === 1 ? 'item adicionado' : 'itens adicionados'}.`); await carregarBib();
   });
   function sincronizar(agora) { if (!C().ativa || !redeOn()) return; clearTimeout(tSync); tSync = setTimeout(enviarCena, agora ? 0 : 150); }
   function chaveImg(src) { if (!src) return ''; const k = 'i' + hash(src); imgPorKey.set(k, src); return k; }
-  function chaveVideo(id) { return 'v' + hash(String(id)); }
   function dadosCena() {
     const c = C(), f = c.fundo;
-    let fundo = null;
-    if (f && f.tipo === 'mapa') fundo = { tipo: 'mapa', modo: f.modo };
-    else if (f && f.tipo === 'video') {
-      const st = visor ? visor.videoEstado() : null;
-      const tempo = st ? st.currentTime : (f.tempo || 0);
-      if (f.local && f.lib) {
-        if ((f.tam || 0) <= LIMITE_VID) fundo = { tipo: 'video', key: chaveVideo(f.lib), w: f.w, h: f.h, playing: !!f.playing, tempo, loop: !!f.loop, seq: f.seq || 0 };
-      } else if (f.src || f.yt) {
-        fundo = { tipo: 'video', url: f.src || '', yt: f.yt || '', w: f.w, h: f.h, playing: !!f.playing, tempo, loop: !!f.loop, seq: f.seq || 0 };
-      }
-    } else if (f && f.tipo === 'imagem') {
-      fundo = { tipo: 'imagem', key: chaveImg(f.src), w: f.w, h: f.h, gif: !!f.gif };
-    }
+    const fundo = !f || f.tipo === 'nenhum' ? null : f.tipo === 'mapa' ? { tipo: 'mapa', modo: f.modo } : f.tipo === 'video' ? { tipo: 'video', key: chaveMidia(f), url: f.url || undefined, w: f.w, h: f.h, mime: f.mime, loop: f.loop !== false, som: !!f.som } : { tipo: 'imagem', key: chaveImg(f.src), w: f.w, h: f.h };
     const cb = mesa.combate, escondidos = new Set(c.tokens.filter((t) => t.tp === 'a' && t.oculto).map((t) => t.ref));
     // a ordem que os jogadores veem não inclui adversários escondidos ou ainda na reserva; o número no token segue essa mesma ordem
     const visiveis = cb.ativo ? [...LANES.flatMap(([id]) => Object.values(mesa.herois).filter((h) => (h.postura || '') === id).map((h) => ['h', h])), ...mesa.advs.filter((a) => a.zona !== 'reserva' && !escondidos.has(a.id)).map((a) => ['a', a])] : [], posicao = new Map(visiveis.map(([tp, e], i) => [tp + ':' + e.id, i + 1]));
     const tokens = tokensGM().filter((t) => !t.oculto).map((t) => { const vida = t.tp === 'h' || c.mostrarVida; return { id: t.id, tp: t.tp, nome: t.nome, x: t.x, y: t.y, esc: t.esc, cor: t.cor, k: chaveImg(t.img), pct: vida ? t.pct : null, res: vida ? t.res : null, resMax: vida ? t.resMax : null, fora: t.fora, badges: t.tp === 'h' ? t.badges : [], estados: t.tp === 'h' ? t.estados : [], ord: posicao.get(t.tp + ':' + t.ref) || 0, agiu: t.agiu }; });
     const ordem = cb.ativo ? [...LANES.flatMap(([id]) => Object.values(mesa.herois).filter((h) => (h.postura || '') === id).map((h) => ({ nome: h.nome, tp: 'h', agiu: h.agiu, fora: h.res <= 0 }))), ...mesa.advs.filter((a) => a.zona !== 'reserva' && !escondidos.has(a.id)).map((a) => ({ nome: a.nome, tp: 'a', agiu: a.agiu, fora: a.res <= 0 }))] : [];
-    return { id: c.id, titulo: c.titulo, fundo, tokens, desenhos: c.desenhos || [], moverLivre: !!c.moverLivre, encaixar: !!c.encaixar, combate: { ativo: cb.ativo, rodada: cb.rodada, fase: cb.fase, ordem }, vista: c.aoVivo && visor ? visor.vista() : null };
+    return { id: c.id, titulo: c.titulo, fundo, midia: f && f.tipo === 'video' && visor ? visor.midiaAtual() : null, tokens, desenhos: c.desenhos || [], moverLivre: !!c.moverLivre, encaixar: !!c.encaixar, combate: { ativo: cb.ativo, rodada: cb.rodada, fase: cb.fase, ordem }, vista: c.aoVivo && visor ? visor.vista() : null };
   }
   function enviarCena() { if (!C().ativa || !redeOn()) return; const d = dadosCena(); preSubir(d); Rede.enviar('cena', d); }
   // Imagens vão em pedaços pequenos (cada mensagem leve chega bem nos servidores públicos). O jogador pede de volta só os que faltarem.
@@ -349,19 +248,27 @@
   }
   // Caminho principal: a imagem vai para a nuvem (Firebase) e o jogador a lê de lá. Se a nuvem falhar, usa os pedaços.
   async function entregarImg(key, para, semNuvem) {
-    const src = imgPorKey.get(key);
-    if (src) {
-      if (!redeOn()) return;
-      if (!semNuvem && window.Nuvem && await Nuvem.salvar(Rede.sala, key, src)) { if (redeOn()) Rede.enviar('cena-img-nuvem', { key }, para); return; }
-      enviarImg(key, null, para);
-      return;
-    }
-    const blob = blobPorKey.get(key);
-    if (blob && redeOn() && window.Nuvem && await Nuvem.salvarArquivo(Rede.sala, key, blob)) {
-      if (redeOn()) Rede.enviar('cena-vid-nuvem', { key }, para);
-    }
+    const src = imgPorKey.get(key); if (!src || !redeOn()) return;
+    if (!semNuvem && window.Nuvem && await Nuvem.salvar(Rede.sala, key, src)) { if (redeOn()) Rede.enviar('cena-img-nuvem', { key }, para); return; }
+    enviarImg(key, null, para);
   }
-  RedeUI.on('cena-pedir', (env) => { const d = env.d || {}; if (d.estado && C().ativa) sincronizar(true); (d.keys || []).forEach((k) => entregarImg(k, env.de, d.semNuvem)); Object.entries(d.faltam || {}).forEach(([k, idx]) => enviarImg(k, idx, env.de)); });
+  // GIF/vídeo: sobe em pedaços para a nuvem uma vez só; quando termina, avisa a sala (cena-midia-ok) e os jogadores leem de lá
+  function subirMidia(key) {
+    const f = C().fundo; if (!f || f.tipo !== 'video' || f.url || chaveMidia(f) !== key) return Promise.resolve(false);
+    if (midiasOk.has(key)) return Promise.resolve(true); if (midiaSubindo.has(key)) return midiaSubindo.get(key);
+    const p = (async () => {
+      const it = await Biblioteca.obter(f.lib).catch(() => null); if (!it || !it.blob) return false;
+      if (!window.Nuvem || !Nuvem.db()) { RedeUI.aviso('GIFs e vídeos só chegam aos jogadores pelo Firebase (veja docs/FIREBASE.md). Por enquanto só você o vê.'); return false; }
+      RedeUI.aviso(`Enviando ${Midia.tam(it.tam || it.blob.size)} para os jogadores…`);
+      const ok = await Nuvem.salvarMidia(Rede.sala, key, it.blob);
+      if (ok) { midiasOk.add(key); RedeUI.aviso('Enviado: os jogadores já podem ver.'); if (redeOn()) Rede.enviar('cena-midia-ok', { key }); } else RedeUI.aviso('Não consegui enviar o arquivo pelo Firebase. Só você o vê.');
+      return ok;
+    })().finally(() => midiaSubindo.delete(key));
+    midiaSubindo.set(key, p); return p;
+  }
+  // pausar, tocar ou reiniciar no visor do Historiador vale para todos
+  function enviarEstadoMidia(est) { const f = C().fundo; if (est && f && f.tipo === 'video' && C().ativa && redeOn()) Rede.enviar('cena-midia', { key: chaveMidia(f), ...est }); }
+  RedeUI.on('cena-pedir', (env) => { const d = env.d || {}; if (d.estado && C().ativa) sincronizar(true); (d.midias || []).forEach((k) => subirMidia(k).then((ok) => { if (ok && redeOn()) Rede.enviar('cena-midia-ok', { key: k }, env.de); })); (d.keys || []).forEach((k) => entregarImg(k, env.de, d.semNuvem)); Object.entries(d.faltam || {}).forEach(([k, idx]) => enviarImg(k, idx, env.de)); });
   // jogador move o próprio token (só quando o Historiador liga essa opção)
   RedeUI.on('token-mover', (env) => {
     const d = env.d || {}; if (!C().moverLivre || !C().ativa || !isFinite(d.x) || !isFinite(d.y)) return;
@@ -370,20 +277,11 @@
     t.x = Math.round(d.x); t.y = Math.round(d.y); salvar(); atualizar();
     const dd = dadosCena(); dd.vista = null; if (redeOn()) Rede.enviar('cena', dd); // sem mexer na vista de ninguém
   });
-  // adianta o serviço: assim que a cena é mostrada, sobe as mídias para a nuvem (o jogador já encontra tudo pronto)
+  // adianta o serviço: assim que a cena é mostrada, sobe as imagens para a nuvem (o jogador já encontra tudo pronto)
   const subidas = new Set();
-  function preSubir(d) {
-    if (!window.Nuvem) return;
-    if (d.fundo && d.fundo.tipo === 'video' && d.fundo.key && !subidas.has(d.fundo.key)) {
-      const k = d.fundo.key, b = blobPorKey.get(k);
-      if (b) { subidas.add(k); Nuvem.salvarArquivo(Rede.sala, k, b).then((ok) => { if (!ok) subidas.delete(k); }); }
-    }
-    [d.fundo && d.fundo.tipo === 'imagem' && d.fundo.key, ...(d.tokens || []).map((t) => t.k)].filter(Boolean).forEach((k) => {
-      if (!subidas.has(k)) { subidas.add(k); Nuvem.salvar(Rede.sala, k, imgPorKey.get(k)).then((ok) => { if (!ok) subidas.delete(k); }); }
-    });
-  }
+  function preSubir(d) { if (!window.Nuvem) return; if (d.fundo && d.fundo.tipo === 'video' && !d.fundo.url) subirMidia(d.fundo.key); [d.fundo && d.fundo.key, ...(d.tokens || []).map((t) => t.k)].filter(Boolean).forEach((k) => { if (!subidas.has(k)) { subidas.add(k); Nuvem.salvar(Rede.sala, k, imgPorKey.get(k)).then((ok) => { if (!ok) subidas.delete(k); }); } }); }
   Rede.on('presenca', () => { if (C().ativa) { const n = [...Rede.presentes.values()].filter((p) => p.papel === 'jogador').length; if (n !== (enviarCena.n || 0)) { enviarCena.n = n; sincronizar(true); } } });
-  Rede.on('estado', () => { if (!redeOn() && C().ativa) { C().ativa = false; atualizar(); } });
+  Rede.on('estado', () => { if (!redeOn()) midiasOk.clear(); if (!redeOn() && C().ativa) { C().ativa = false; atualizar(); } });
 
   // a cena acompanha tudo que muda na mesa (vida, condições, posições, adversários)
   const renderOriginal = render;

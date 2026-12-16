@@ -19,7 +19,7 @@ jobs:
           python-version: '3.12'
       - name: Dependências dos testes de navegador
         run: |
-          sudo apt-get update && sudo apt-get install -y poppler-utils
+          sudo apt-get update && sudo apt-get install -y poppler-utils ffmpeg
           pip install playwright pillow
           playwright install --with-deps chromium
       - name: Testes de navegador

@@ -17,7 +17,9 @@ const vazio = () => ({ v: 1, herois: {}, advs: [], custom: [], jornada: {}, cena
 const semMapaPadrao = (m) => { if (m.cena && m.cena.fundo && m.cena.fundo.tipo === 'mapa') m.cena.fundo = { tipo: 'nenhum' }; return m; };
 let mesa = (() => { try { const o = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (o && o.v === 1) return semMapaPadrao(Object.assign(vazio(), o)); } catch {} return vazio(); })();
 let tSalvar;
-function salvar() { clearTimeout(tSalvar); tSalvar = setTimeout(() => { try { localStorage.setItem(CHAVE, JSON.stringify(mesa, function (k, v) { return k === 'src' && this && (this.tipo === 'imagem' || this.tipo === 'video') && this.lib ? undefined : v; })); } catch { aviso('Não foi possível salvar neste navegador (espaço cheio?). Use "Salvar mesa" para guardar um backup.'); } }, 120); }
+// o fundo guardado não repete a imagem (volta da biblioteca) nem o endereço blob: de um vídeo/GIF (só vale enquanto a página está aberta)
+function semSrcTemporaria(k, v) { if (k !== 'src' || !this) return v; if (this.tipo === 'imagem' && this.lib) return undefined; if (this.tipo === 'video' && String(v).startsWith('blob:')) return undefined; return v; }
+function salvar() { clearTimeout(tSalvar); tSalvar = setTimeout(() => { try { localStorage.setItem(CHAVE, JSON.stringify(mesa, semSrcTemporaria)); } catch { aviso('Não foi possível salvar neste navegador (espaço cheio?). Use "Salvar mesa" para guardar um backup.'); } }, 120); }
 let tAviso;
 function aviso(m) { let el = $('#aviso'); if (!el) { el = document.createElement('div'); el.id = 'aviso'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = m; el.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { el.hidden = true; }, 5000); }
 function confirmar(titulo, msg, acao, rotulo = 'Confirmar') {
@@ -522,7 +524,7 @@ document.addEventListener('click', (e) => {
   if (ac) { const k = ac.dataset.acao;
     if (k === 'importar-fichas') { $('#arq-fichas').value = ''; $('#arq-fichas').click(); }
     else if (k === 'carregar-mesa') { $('#arq-mesa').value = ''; $('#arq-mesa').click(); }
-    else if (k === 'salvar-mesa') baixar(new Blob([JSON.stringify(mesa)], { type: 'application/json' }), 'mesa-do-historiador.json');
+    else if (k === 'salvar-mesa') baixar(new Blob([JSON.stringify(mesa, (k, v) => (k === 'src' && typeof v === 'string' && v.startsWith('blob:') ? undefined : v))], { type: 'application/json' }), 'mesa-do-historiador.json');
     else if (k === 'criar-adv') abrirCriar();
     else if (k === 'exemplo') carregarExemplo();
     else if (k === 'ver-bestiario') irAba('adversarios');

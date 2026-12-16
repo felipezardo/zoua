@@ -92,7 +92,8 @@ rede.js               conexão em tempo real (MQTT por WebSocket + criptografia)
 rede-ui.js            botão de sala, janela de conexão, rolagens da mesa
 rede-ficha.js         liga a ficha à sala (envia ficha/rolagens, recebe ajustes)
 musica.js             música da mesa: o Historiador toca (YouTube ou link de áudio) e a sala ouve
-visor.js              visor de cena (mapa ou imagem + tokens, zoom e arrasto)
+visor.js              visor de cena (mapa, imagem, GIF ou vídeo + tokens, zoom e arrasto)
+midia.js              GIF e vídeo: detecção, leitura e limites
 cena-jogador.js       aba "Cenas" do jogador
 cena-gm.js            aba "Cenas" do Historiador
 mesa.js               Mesa do Historiador (companhia, bestiário, combate, tokens)
@@ -142,6 +143,7 @@ assets/
 
 ### Etapa 3: bibliotecas de imagens e músicas
 
+- **GIFs e vídeos:** o mesmo botão "Adicionar imagens, GIFs ou vídeos" aceita GIF animado, MP4 (H.264) e WebM, até 15 MB, ou o link direto de um arquivo (sem limite, cada jogador abre o link). Clicar no item mostra aos jogadores; sobre a cena, o Historiador pausa, toca e reinicia para todos. "Repetir o vídeo" e "Com som para os jogadores" ficam na barra da cena; a prévia do Historiador começa muda e cada jogador pode silenciar só para si (se o navegador barrar o som automático, aparece "Ativar som"). Tokens e desenhos ficam por cima. Precisa do Firebase para enviar arquivos (links funcionam sem). Veja `js/comum/midia.js`.
 - **Imagens:** em Cenas > "Imagem…" abre a biblioteca (`biblioteca.js`, guardada no navegador do Historiador). Suba várias de uma vez e clique numa para trocar o fundo da cena a qualquer momento.
 - **Músicas:** no botão de nota musical, "Arquivos do computador": adicione vários arquivos e toque quando quiser. Até 5 MB por arquivo vão para os jogadores pelo Firebase (`um-anel/salas/<CÓDIGO>/audio`); maiores tocam só para você. Links do YouTube/áudio continuam funcionando.
 - Ao encerrar a sala, imagens e áudios enviados são apagados do banco.

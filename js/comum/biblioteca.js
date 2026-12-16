@@ -1,4 +1,4 @@
-// ============ Biblioteca do Historiador: imagens de cena, vídeos e músicas guardadas no navegador (IndexedDB) ============
+// ============ Biblioteca do Historiador: imagens, GIFs/vídeos de cena e músicas guardados no navegador (IndexedDB) ============
 // Fica só neste navegador; o que for usado na mesa é enviado aos jogadores pela nuvem (nuvem.js).
 (() => {
   let aberto = null;
@@ -8,10 +8,10 @@
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   }));
   const tx = async (modo, fn) => { const d = await abrir(); return new Promise((ok, no) => { const t = d.transaction('itens', modo); const q = fn(t.objectStore('itens')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); };
-  const PESADOS = { img: 'src', musica: 'blob', video: 'blob' };
+  const PESADOS = { img: 'src', musica: 'blob', video: 'blob' }; // video: GIF animado ou vídeo (arquivo em blob, ou só um link em url)
   window.Biblioteca = {
     id: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-    // Lista sem os campos pesados (a imagem inteira / o arquivo de áudio ou vídeo): use obter(id) para pegar o item completo.
+    // Lista sem os campos pesados (a imagem inteira / o arquivo de áudio): use obter(id) para pegar o item completo.
     listar: async (tipo) => {
       const d = await abrir();
       return new Promise((ok, no) => {

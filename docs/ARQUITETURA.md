@@ -37,7 +37,8 @@ Tudo passa criptografado (AES-GCM com a chave derivada do código da sala). `par
 | `ficha`, `aplicar` | jogador / Historiador | ficha do jogador para a Companhia; mudança aplicada de volta (ex.: Resistência) |
 | `rolagem` | todos | rolagem que aparece no feed da mesa |
 | `cena`, `cena-fim`, `cena-foco` | Historiador | cena atual, esconder cena, levar a vista dos jogadores |
-| `cena-pedir`, `cena-img-nuvem`, `cena-img-p` | jogador / Historiador | pedir e entregar imagens da cena (nuvem; pedaços como reserva) |
+| `cena-pedir`, `cena-img-nuvem`, `cena-img-p` | jogador / Historiador | pedir e entregar imagens da cena (nuvem; pedaços como reserva); `cena-pedir` também aceita `midias: [chave]` |
+| `cena-midia-ok`, `cena-midia` | Historiador | GIF/vídeo da cena já está inteiro na nuvem; pausar, tocar ou reiniciar para todos (`{key, tocando, t, ver}`) |
 | `token-mover` | jogador | mover o próprio token (se o Historiador permitir) |
 | `ataque-pedir`, `ataque-ok`, `ataque-negado`, `ataque-cancelar`, `ataque-resultado`, `ataque-aplicado` | jogador / Historiador | ataque pelo token: pedido, autorização, resultado e dano aplicado |
 | `jor-pedir`, `jor-estado`, `jor-set` | todos | Jornada compartilhada (estado e alterações) |
@@ -52,9 +53,15 @@ Para criar um tipo novo: envie com `Rede.enviar('meu-tipo', {…})`, receba com 
 |---|---|
 | `localStorage` | fichas (`um-anel-2e-ficha-v2`), mesa do Historiador (`um-anel-mesa-v1`), preferências (`um-anel-*`: volume, abas, posições dos painéis, última sala) |
 | `IndexedDB` (`zoua-biblioteca`) | biblioteca de imagens e de áudios do Historiador |
-| Firebase `um-anel/salas/<CÓDIGO>/…` | `msgs` (apagadas em 30 s), `imgs` e `audio` (cifrados; apagados ao encerrar a sala ou quando a sala fica vazia) |
+| Firebase `um-anel/salas/<CÓDIGO>/…` | `msgs` (apagadas em 30 s), `imgs`, `audio` e `midia` (GIFs e vídeos em pedaços de 512 KB; tudo cifrado; apagados ao encerrar a sala ou quando a sala fica vazia) |
 
 A mesa guardada no navegador **não repete** a imagem de fundo (ela volta da biblioteca ao abrir); o arquivo de "Salvar a mesa inteira" é completo.
+
+## GIF e vídeo nas cenas
+
+`js/comum/midia.js` detecta GIF/WebP/APNG animado (lendo a estrutura do arquivo) e lê os metadados de vídeos. Esses arquivos vão **inteiros** para a biblioteca (`tipo: 'video'`, com `mime`) em vez de passar por `reduzirImagem` (que os transformaria em JPEG parado). O fundo da cena vira `{ tipo: 'video', lib, src, w, h, mime, loop, som }`.
+
+O canvas do visor só mostraria o primeiro quadro de um GIF, então `visor.js` põe um `<img>`/`<video>` numa camada sob o canvas (transparente nesse caso), acompanhando zoom e arrasto. Tokens e desenhos continuam no canvas, por cima. O arquivo sobe uma vez para `midia/<chave>` (`Nuvem.salvarMidia`, com o nó `meta` gravado por último) e cada jogador lê de lá (`Nuvem.lerMidia`). Link direto de .mp4/.webm/.gif não sobe: cada jogador abre o link. A sincronia usa uma `ver` (versão) que o Historiador troca a cada pausar/tocar/reiniciar; quem chega depois recebe o ponto atual.
 
 ## Como estender
 

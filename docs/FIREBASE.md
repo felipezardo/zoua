@@ -6,7 +6,7 @@ O projeto usa o **Realtime Database** (plano gratuito basta para uma mesa) só p
 
 1. Em `js/rede/firebase-config.js`, coloque os dados do projeto (Console do Firebase > Configurações do projeto > Seus apps > Config). A chave de API do Firebase é pública por natureza; a proteção está nas regras.
 2. Em Realtime Database > Regras, **acrescente** o bloco `um-anel` de [`firebase/regras-um-anel.json`](../firebase/regras-um-anel.json) dentro de `"rules"`, ao lado dos blocos que já existirem (não troque as regras de outros projetos).
-3. Publique as regras.
+3. Publique as regras. (O bloco `midia` é só validação de tamanho: GIFs e vídeos também funcionam sem ele.)
 
 Os dados deste jogo ficam só em `um-anel/salas/<CÓDIGO>`.
 
@@ -17,6 +17,7 @@ Os dados deste jogo ficam só em `um-anel/salas/<CÓDIGO>`.
 | `push` + `remove` após 30 s | `msgs/<id>` | `{ t: texto cifrado, ts }` |
 | `set` / `once('value')` | `imgs/<chave>` | `{ src: cifrado, c: 1, ts }` (até ~3 MB) |
 | `set` / `once('value')` | `audio/<id>` | `{ b64: cifrado, c: 1, mime, ts }` (arquivo de até 5 MB) |
+| `set` / `once('value')` | `midia/<chave>/p0…pN` e `midia/<chave>/meta` | GIF/vídeo em pedaços de 512 KB `{ b64: cifrado, ts }`; `meta` `{ n, tam, mime, c }` vai por último (até 15 MB) |
 | `remove` | a sala inteira | ao encerrar, ou quando o Historiador conecta e a sala está vazia |
 | `.info/connected` | (virtual) | estado da conexão |
 
@@ -28,7 +29,7 @@ Os dados deste jogo ficam só em `um-anel/salas/<CÓDIGO>`.
 
 ## Limites do plano gratuito
 
-100 conexões simultâneas, 1 GB armazenado e 10 GB de download por mês. Imagens de cena (até 1280 px) e faixas de até 5 MB cabem bem; "Encerrar sala" libera o espaço.
+100 conexões simultâneas, 1 GB armazenado e 10 GB de download por mês. Imagens de cena (até 1280 px), faixas de até 5 MB e GIFs/vídeos de até 15 MB cabem bem (cada jogador baixa o arquivo uma vez por cena); "Encerrar sala" libera o espaço.
 
 ## Testar sem o Firebase
 

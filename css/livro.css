@@ -211,13 +211,16 @@ table.tab tbody tr.sorteado th,table.tab tbody tr.sorteado td{font-weight:700}
   .barra{padding:.4rem .5rem}
 }
 
-/* ---------- mídia em camada (GIF animado e vídeo no visor) e controles de vídeo ---------- */
-.visor-camada{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.visor canvas{z-index:1}
-.visor-midia{position:absolute;left:0;top:0;transform-origin:0 0;display:block;max-width:none;max-height:none;pointer-events:none}
-.bib-tag{position:absolute;bottom:1.65rem;left:.25rem;background:var(--texto);color:#fff;font:700 .62rem var(--titulo);letter-spacing:.04em;text-transform:uppercase;padding:.08rem .35rem;pointer-events:none}
-.bib-vazio-vid{display:grid;place-items:center;width:100%;height:100%;font:700 .78rem var(--titulo);text-transform:uppercase;letter-spacing:.04em;color:var(--tinta);background:var(--campo)}
-.cena-video-ctl{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding-left:.45rem;border-left:1px solid var(--linha)}
-.cena-video-ctl[hidden]{display:none}
-.cena-video-ctl button{font:600 .75rem var(--titulo);text-transform:uppercase;letter-spacing:.03em;padding:.3rem .65rem;border:1px solid var(--tinta);background:transparent;color:var(--tinta);cursor:pointer;border-radius:0}
-.cena-video-ctl button.on{background:var(--tinta);color:#fff}
+/* ---------- GIF e vídeo na cena: elemento sob o canvas, controles e selo na biblioteca ---------- */
+.visor-midia{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.visor-midia>*{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;background:#000;user-select:none;-webkit-user-select:none}
+.visor-midia-ctl{position:absolute;left:.5rem;bottom:.5rem;z-index:3;display:flex;flex-wrap:wrap;gap:.25rem;padding:.25rem;background:var(--papel);color:var(--texto);border:var(--duplo);border-width:3px}
+.visor-midia-ctl[hidden],.visor-midia-ctl button[hidden],.cena-midia-opc[hidden]{display:none}
+.visor-midia-ctl button{font:600 .72rem var(--titulo);text-transform:uppercase;padding:.28rem .55rem;border:1px solid var(--tinta);background:transparent;color:var(--tinta);cursor:pointer;border-radius:0}
+.visor-midia-ctl button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+@media (hover:hover){.visor-midia-ctl button:hover{background:var(--tinta);color:#fff}}
+.visor-midia-ctl button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.cena-midia-opc{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:flex-end}
+.bib-tipo{position:absolute;left:.3rem;bottom:1.85rem;padding:.05rem .4rem;background:var(--tinta);color:#fff;font:700 .62rem var(--titulo);font-variant:small-caps;letter-spacing:.05em;pointer-events:none}
+@media (max-width:900px){.visor-midia-ctl{left:.3rem;bottom:.3rem}.visor-midia-ctl button{padding:.22rem .4rem;font-size:.66rem}}
+.fila-add input{min-width:16rem}
