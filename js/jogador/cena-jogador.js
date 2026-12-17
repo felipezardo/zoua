@@ -31,7 +31,8 @@
       ${podePerf ? `<label class="atq-perf"><input type="checkbox" data-atq="perf" ${g.perf ? 'checked' : ''}> Perfurar (1 ícone): o golpe conta como Perfurante e o adversário faz a Proteção</label>${(window.Saber ? Saber.btn : () => '')('perfurante')}` : ''}
       ${podeDef ? `<label class="atq-perf"><input type="checkbox" data-atq="defender" ${g.defender ? 'checked' : ''} ${!g.defender && max < 1 ? 'disabled' : ''}> Defender (1 ícone): seu Bloqueio sobe +${bonusDef} até o fim da rodada</label>${(window.Saber ? Saber.btn : () => '')('defender')}` : ''}
       ${podePanc ? `<label class="atq-perf"><input type="checkbox" data-atq="pancada" ${g.pancada ? 'checked' : ''} ${!g.pancada && max < 1 ? 'disabled' : ''}> Pancada de Escudo (1 ícone): se sua FORÇA superar o nível dele, ele perde 1 dado na rodada</label>${(window.Saber ? Saber.btn : () => '')('pancada')}` : ''}
-      <button type="button" data-atq="confirmar">Aplicar o dano</button>`;
+      <p class="nota atq-previa">Previsto: o adversário perde <b>${(Number(a.d) || 0) + g.pesado * pes}</b> de Resistência${g.perf ? ', com Golpe Perfurante (ele faz a Proteção)' : ''}${g.defender ? `. Defender: Bloqueio +${bonusDef} até o fim da rodada (aparece em "Efeitos ativos")` : ''}${g.pancada ? '. Pancada de Escudo: vale só até o fim da rodada' : ''}. Nada é aplicado até você confirmar.</p>
+      <button type="button" data-atq="confirmar">Confirmar e aplicar o dano</button>`;
   }
   function pintarAtq() {
     if (atq && atq.estado === 'gastando') return pintarGasto();

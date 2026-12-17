@@ -24,13 +24,13 @@
   Rede.on('presenca', (p) => { if ([...p.values()].some((x) => x.papel === 'gm')) { if (!enviarFicha.visto) { enviarFicha.visto = true; ultimo = ''; agendar(true); } } else enviarFicha.visto = false; });
 
   // ajustes feitos pelo Historiador (dano, condições, posição) chegam aqui
-  const ROT = { res: 'Resistência', esp: 'Esperança', sombra: 'Sombra', exausto: 'Exausto', arrasado: 'Arrasado', ferido: 'Ferido', postura: 'Postura' };
+  const ROT = { res: 'Resistência', esp: 'Esperança', sombra: 'Sombra', exausto: 'Exausto', arrasado: 'Arrasado', ferido: 'Ferido', postura: 'Postura', efeitos: 'Efeitos ativos' };
   RedeUI.on('aplicar', (env) => {
     const d = env.d || {}; if (!state.nome || String(d.alvo).trim() !== state.nome.trim()) return;
     if (d.campo === 'res') state.res_atual = String(d.valor); else if (d.campo === 'esp') state.esp_atual = String(d.valor); else if (d.campo === 'sombra') state.sombra = String(d.valor);
-    else if (['exausto', 'arrasado', 'ferido'].includes(d.campo)) state[d.campo] = !!d.valor; else if (d.campo === 'postura') state.postura = d.valor || ''; else return;
+    else if (['exausto', 'arrasado', 'ferido'].includes(d.campo)) state[d.campo] = !!d.valor; else if (d.campo === 'postura') state.postura = d.valor || ''; else if (d.campo === 'efeitos') state.efeitos = Array.isArray(d.valor) ? d.valor : []; else return;
     aplicarOriginal(true); salvarOriginal();
-    const v = typeof d.valor === 'boolean' ? (d.valor ? 'marcado' : 'removido') : d.campo === 'postura' ? (POSTURAS.find((p) => p.id === d.valor) || { nome: 'sem posição' }).nome : d.valor;
+    const v = Array.isArray(d.valor) ? (d.valor.length ? d.valor.map((e) => e.nome).join(', ') : 'nenhum') : typeof d.valor === 'boolean' ? (d.valor ? 'marcado' : 'removido') : d.campo === 'postura' ? (POSTURAS.find((p) => p.id === d.valor) || { nome: 'sem posição' }).nome : d.valor;
     RedeUI.aviso(`Historiador: ${ROT[d.campo]} ${v}.`);
   });
 })();

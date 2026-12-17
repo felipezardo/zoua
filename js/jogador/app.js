@@ -349,12 +349,26 @@ function renderSaraivada() {
 }
 
 // ---------- Posturas e Tarefas de Combate ----------
+// Danos especiais com os números desta ficha (FORÇA, armas e escudo), logo abaixo da Tarefa de Combate
+function danosEspeciaisHTML() {
+  const D = DANOS_ESPECIAIS, forca = num('forca_nivel') || 0, armas = [0, 1, 2, 3].map((i) => armaAtual(i)).filter(Boolean), escudo = !!itemDefesa('escudo', ESCUDOS);
+  const BLQ = { Machados: 1, Briga: 1, Espadas: 2, Lanças: 3 }, corpo = [...new Set(armas.filter((a) => BLQ[a.p] && !a.dist).map((a) => `${a.p} +${BLQ[a.p]}`))];
+  const pode = armas.some((a) => ['Arcos', 'Lanças', 'Espadas'].includes(a.p) || a.n === 'Adaga');
+  const li = (k, extra) => `<li><b>${D[k].nome}</b> ${(window.Saber ? Saber.btn : () => '')(D[k].saber)} <small>(${D[k].custo}; ${DURA_ROTULO[D[k].ate]})</small> ${extra}</li>`;
+  return `<div class="danos-esp"><h5>Danos especiais <small>depois de acertar, gaste ícones de Sucesso; você escolhe antes de o dano ser aplicado</small></h5><ul>${li('pesado', `+${forca} de Resistência por ícone${armas.some((a) => a.duas) ? ' (+1 com arma de duas mãos)' : ''}.`)}${pode ? li('perfurar', 'Arcos, Lanças, Espadas ou Adaga: Golpe Perfurante.') : ''}${corpo.length ? li('defender', `Bloqueio ${corpo.join(', ')}.`) : ''}${escudo ? li('pancada', `FORÇA ${forca} contra o Nível do alvo.`) : ''}</ul></div>`;
+}
+function renderEfeitosAtivos() {
+  const l = state.efeitos || [];
+  $('#efeitos-ativos').innerHTML = l.length ? `<h4>Efeitos ativos <small>lembre-se deles nas próximas rolagens</small></h4><ul>${l.map((e) => `<li><b>${esc(e.nome)}</b>: ${esc(e.texto)} <small>(${esc(DURA_ROTULO[e.ate] || '')})</small></li>`).join('')}</ul>` : '';
+}
 function renderCombate() {
   $('#postura').innerHTML = opts(POSTURAS.map(p => [p.id, `${p.nome} (${p.tipo})`]), 'Nenhuma');
   $('#postura').value = state.postura || '';
   $('#posturas').innerHTML = POSTURAS.map(p => `<article class="postura${state.postura === p.id ? ' atual' : ''}">
     <h4>${p.nome} <small>${p.tipo}</small></h4><p>${p.efeito}</p>
-    <p><button type="button" class="nome-rolar" data-rolar="${p.tarefa.per}" data-atr="${p.tarefa.atr}" data-kd="p_${p.tarefa.per}">${p.tarefa.nome}</button> (${p.tarefa.per.toUpperCase()}, ação principal). ${p.tarefa.texto}</p></article>`).join('');
+    <p><button type="button" class="nome-rolar" data-rolar="${p.tarefa.per}" data-atr="${p.tarefa.atr}" data-kd="p_${p.tarefa.per}">${p.tarefa.nome}</button> (${p.tarefa.per.toUpperCase()}, ação principal). ${p.tarefa.texto}</p>${state.postura === p.id ? danosEspeciaisHTML() : ''}</article>`).join('');
+  $('#danos-esp').innerHTML = state.postura && POSTURAS.some((p) => p.id === state.postura) ? '' : danosEspeciaisHTML();
+  renderEfeitosAtivos();
   $('#combate-regras').innerHTML = REGRAS_COMBATE.map(t => `<li>${t}</li>`).join('');
   renderSaraivada();
 }
@@ -480,7 +494,7 @@ $('#r-rolar').onclick = () => {
   const grau = magico ? 'Sucesso Mágico' : !ok ? 'Falha' : icones >= 2 ? 'Sucesso extraordinário' : icones === 1 ? 'Grande sucesso' : 'Sucesso';
   // monta o que será mostrado (a exibição fica em rolagem.js)
   const espDados = gastou && !magico ? (insp ? 2 : 1) : 0, bonus = parseInt($('#r-bonus').value) || 0;
-  const chips = [];
+  const chips = []; (state.efeitos || []).forEach((e) => chips.push('Efeito ativo: ' + e.nome));
   if (re) chips.push('Premonição: dados refeitos');
   if (modo === 'f') chips.push('Favorecida'); else if (modo === 'd') chips.push('Desfavorecida');
   if (espDados) chips.push(`Esperança +${espDados}d${insp ? ' (Inspirado)' : ''}`);

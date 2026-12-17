@@ -34,7 +34,7 @@ Tudo passa criptografado (AES-GCM com a chave derivada do código da sala). `par
 
 | Tipo | Quem envia | Para que serve |
 |---|---|---|
-| `ficha`, `aplicar` | jogador / Historiador | ficha do jogador para a Companhia; mudança aplicada de volta (ex.: Resistência) |
+| `ficha`, `aplicar` | jogador / Historiador | ficha do jogador para a Companhia; mudança aplicada de volta (ex.: Resistência, ou `efeitos`: lista de efeitos ativos do herói) |
 | `rolagem` | todos | rolagem que aparece no feed da mesa |
 | `cena`, `cena-fim`, `cena-foco` | Historiador | cena atual, esconder cena, levar a vista dos jogadores |
 | `cena-pedir`, `cena-img-nuvem`, `cena-img-p` | jogador / Historiador | pedir e entregar imagens da cena (nuvem; pedaços como reserva); `cena-pedir` também aceita `midias: [chave]` |

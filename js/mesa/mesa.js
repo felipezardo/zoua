@@ -84,6 +84,13 @@ async function importarArquivos(files) {
 
 // ---------- sala em tempo real: avisos para o jogador ----------
 const redeOn = () => typeof Rede !== 'undefined' && Rede.conectado();
+// Efeitos que duram além do ataque (Defender, Quebrar Escudo, Agarrar…): ficam no herói, aparecem no token e na ficha do jogador
+function addEfeito(h, id, extra) {
+  const d = DANOS_ESPECIAIS[id]; if (!d) return; const e = { id, nome: (extra && extra.nome) || d.nome, texto: (extra && extra.texto) || d.texto, ate: d.ate, sigla: d.sigla || '!' };
+  h.efeitos = (h.efeitos || []).filter((x) => x.id !== id).concat([e]); enviarAplicar(h, 'efeitos', h.efeitos);
+}
+function tirarEfeito(h, id) { h.efeitos = (h.efeitos || []).filter((x) => x.id !== id); if (id === 'defender') h.bloqExtra = 0; enviarAplicar(h, 'efeitos', h.efeitos); }
+const efeitosHeroiHTML = (h) => ((h.efeitos || []).length ? `<ul class="efeitos-lista" aria-label="Efeitos ativos de ${esc(h.nome)}">${h.efeitos.map((e) => `<li title="${esc(e.texto)}"><b>${esc(e.nome)}</b> <small>${esc(DURA_ROTULO[e.ate] || '')}</small><button type="button" class="mus-x" data-efeito-x="${h.id}:${e.id}" aria-label="Tirar ${esc(e.nome)} de ${esc(h.nome)}">×</button></li>`).join('')}</ul>` : '');
 function enviarAplicar(h, campo, valor) { if (redeOn()) Rede.enviar('aplicar', { alvo: h.nome, campo, valor }); }
 const heroiOnline = (h) => redeOn() && [...Rede.presentes.values()].some((p) => p.papel === 'jogador' && p.nome === h.nome);
 function mostrarGM(r, alvo) { mostrarRolagem(r, alvo, false); if (window.RedeUI) RedeUI.publicarRolagem(r, 'Historiador'); }
@@ -155,7 +162,7 @@ function cartaoHeroi(h) {
     <div class="ch-topo"><button type="button" class="av-bt" data-ficha="${h.id}" aria-label="Abrir a ficha de ${esc(h.nome)}">${avatar('h', h, 'card')}</button><div><h3>${esc(h.nome)} ${heroiOnline(h) ? '<span class="online" title="Conectado à sala" aria-label="Conectado à sala"></span>' : ''}</h3><p>${esc(cn)}${ch ? ', ' + esc(ch.nome) : ''}</p></div></div>
     <div class="barras">${stepper('h', h.id, 'res', 'Resistência', h.res, d.resMax)}${stepper('h', h.id, 'esp', 'Esperança', h.esp, d.espMax)}${stepper('h', h.id, 'sombra', 'Sombra', h.sombra, d.espMax)}</div>
     <div class="chips"><span class="chip forte">Bloqueio ${d.blo}${h.bloqExtra ? ' +' + h.bloqExtra : ''}</span><span class="chip">Proteção ${d.protDados}d${d.protAjuste ? ' ' + sinal(d.protAjuste) : ''}</span><span class="chip">NA Força ${d.na.forca}</span><span class="chip">NA Coração ${d.na.coracao}</span><span class="chip">NA Astúcia ${d.na.astucia}</span></div>
-    ${condHTML(h)}${selPostura(h)}
+    ${condHTML(h)}${efeitosHeroiHTML(h)}${selPostura(h)}
     <div class="ch-acoes"><button type="button" data-ficha="${h.id}">Ver ficha</button><button type="button" class="sec" data-token-png="h:${h.id}">Token PNG</button><button type="button" class="sec perigo" data-remover-h="${h.id}">Remover</button></div>
   </article>`;
 }
@@ -243,7 +250,7 @@ function renderCombate() {
 // Ordem de resolução do combate: heróis por posição (Vanguarda, Aberta, Defensiva, Retaguarda), depois os adversários por zona
 function ordemCombate() { const hs = Object.values(mesa.herois); return [...LANES.flatMap(([id]) => hs.filter((h) => (h.postura || '') === id).map((h) => ['h', h, laneDe(h)[1]])), ...ZONAS.flatMap(([id, n]) => mesa.advs.filter((a) => a.zona === id).map((a) => ['a', a, n]))]; }
 function iniciarCombate() { const c = mesa.combate; c.ativo = true; c.rodada = c.saraivada ? 0 : 1; c.fase = c.saraivada ? 'saraivada' : 'posicao'; limparAgiu(); registrar(c.saraivada ? 'Combate iniciado: Saraivadas de Abertura.' : 'Combate iniciado: rodada 1, Posição.'); salvar(); render(); }
-function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; h.bloqExtra = 0; }); mesa.advs.forEach((a) => { a.agiu = false; a.penDado = 0; }); } // Defender e Pancada de Escudo duram só a rodada
+function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; h.bloqExtra = 0; if ((h.efeitos || []).some((e) => e.ate === 'rodada')) { h.efeitos = h.efeitos.filter((e) => e.ate !== 'rodada'); enviarAplicar(h, 'efeitos', h.efeitos); } }); mesa.advs.forEach((a) => { a.agiu = false; a.penDado = 0; }); } // Defender e Pancada de Escudo duram só a rodada
 function proximaFase() {
   const c = mesa.combate;
   if (c.fase === 'saraivada') { c.fase = 'posicao'; c.rodada = 1; } else if (c.fase === 'posicao') c.fase = 'engajamento'; else if (c.fase === 'engajamento') c.fase = 'resolucao'; else { c.fase = 'posicao'; c.rodada++; limparAgiu(); }
@@ -313,7 +320,7 @@ function redesenharToken() {
 }
 function desenharToken() {
   const { tp, id } = tkAtual, e = entidade(tp, id); $('#dt-corpo').innerHTML = tp === 'h' ? painelHeroi(e) : painelAdv(e);
-  if (tp === 'a') atualizarTN();
+  if (tp === 'a') { atualizarTN(); atualizarEsp(); }
 }
 const rapidoHTML = (tp, e) => `<div class="rapido"><label class="campo">Perda de Resistência<input type="number" id="dano-rapido" min="0" value="0"></label><button type="button" data-dano-rapido="${tp}:${e.id}">Aplicar</button><button type="button" class="sec" data-cura-rapida="${tp}:${e.id}">Recuperar</button></div>`;
 function painelHeroi(h) {
@@ -341,6 +348,7 @@ function painelAdv(a) {
       <label class="campo">Alvo<select id="at-alvo">${optAlvo}</select></label>
       <label class="campo">Modo<select id="at-modo"><option value="n">Normal</option><option value="f">Favorecida</option><option value="d">Desfavorecida</option></select></label>
       <label class="campo">Dados extras (±)<input type="number" id="at-extra" value="0"></label></div>
+      <div id="at-esp" class="danos-esp"></div>
       <label class="cond-lbl"><input type="checkbox" id="at-odio"${a.pts < 1 ? ' disabled' : ''}> Gastar 1 de ${o} (+1d)</label>
       <label class="cond-lbl"><input type="checkbox" id="at-inv"${a.tipo === 'odio' ? ' checked' : ''}> Símbolos invertidos (Olho = sucesso automático, Runa = 0)</label>
       <p class="nota" id="at-tn"></p><p class="nota">Poder ${a.poder}: pode atacar ${a.poder} vez${a.poder > 1 ? 'es' : ''} por rodada.</p><button type="button" data-efx="atacar">Rolar ataque</button>
@@ -351,6 +359,13 @@ function painelAdv(a) {
     <label class="campo">Notas<textarea rows="3" data-notas-adv="${a.id}">${esc(a.notas)}</textarea></label>
     <div class="ch-acoes"><button type="button" class="sec" data-token-png="a:${a.id}">Token PNG</button><button type="button" class="sec" data-img-adv="${a.id}">Trocar imagem</button><button type="button" class="sec" data-dup-adv="${a.id}">Duplicar</button><button type="button" class="sec perigo" data-remover-adv="${a.id}">Remover da luta</button></div>`;
 }
+// Danos especiais do ataque escolhido: sempre o Golpe Pesado, mais o que a ficha do adversário lista (Perfurar, Quebrar Escudo, Agarrar…)
+function danosDoAtaque(a, prof) {
+  const ids = ['pesado', ...(prof.especial || []).map((n) => DE_ADVERSARIO[n]).filter(Boolean)], desc = (k) => { const d = DANOS_ESPECIAIS[k]; return `<li><b>${d.nome}</b> <small>(${d.custo}; ${DURA_ROTULO[d.ate]})</small> ${k === 'pesado' ? `soma ${a.nivel} (o Nível dele) por ícone.` : d.texto}</li>`; };
+  const outros = (prof.especial || []).filter((n) => !DE_ADVERSARIO[n]);
+  return `<h5>Danos especiais deste ataque <small>gastam ícones de Sucesso do acerto; você escolhe depois de rolar</small></h5><ul>${ids.map(desc).join('')}${outros.map((n) => `<li><b>${esc(n)}</b> <small>(veja a ficha do adversário)</small></li>`).join('')}</ul>`;
+}
+function atualizarEsp() { const el = $('#at-esp'); if (!el) return; const a = entidade(tkAtual.tp, tkAtual.id), prof = a && a.profs[+$('#at-prof').value]; el.innerHTML = prof ? danosDoAtaque(a, prof) : ''; }
 function atualizarTN() {
   const el = $('#at-tn'), alvo = mesa.herois[$('#at-alvo')?.value]; if (!el) return;
   if (!alvo) { el.textContent = ''; return; }
@@ -370,27 +385,40 @@ function rolarAtaque() {
   registrar(`${a.nome} ataca ${alvo.nome} (${prof.nome}): ${ok ? 'acerta' : 'erra'} (${auto ? 'sucesso automático' : `${total} contra ${tn}`}).`);
   const perfBase = ok && ((inv ? r.olho : r.runa) || r.fac === 10);
   ultimoAtaque = { advId: a.id, alvoId: alvo.id, prof, ok, icones: r.icones, perfBase, fac: r.fac };
-  $('#tk-efeito').innerHTML = ok ? efeitosHTML(a) : '<p class="nota">Errou: nenhum efeito.</p>'; $('#tk-res2').innerHTML = '';
+  $('#tk-efeito').innerHTML = ok ? efeitosHTML(a) : '<p class="nota">Errou: nenhum efeito.</p>'; $('#tk-res2').innerHTML = ''; previaEfeitos();
   salvar(); render(); if (gasta) redesenharToken();
 }
 function efeitosHTML(a) {
-  const c = ultimoAtaque, esp = c.prof.especial || [];
-  return `<div class="efeitos"><h4>Efeitos do acerto</h4><p>Perda de Resistência base: <b>${c.prof.dano}</b>. Ícones de sucesso disponíveis: <b>${c.icones}</b>.</p>
-    <label class="campo">Golpes Pesados (cada um soma o Nível de Atributo, ${a.nivel}, e gasta 1 ícone)<input type="number" id="ef-pesado" min="0" max="${c.icones}" value="0"></label>
-    ${esp.includes('Perfurar') ? '<label class="cond-lbl"><input type="checkbox" id="ef-perfurar"> Perfurar (gasta 1 ícone: +2 no Dado de Façanha, para um Golpe Perfurante)</label>' : ''}
-    ${esp.includes('Quebrar Escudo') ? '<label class="cond-lbl"><input type="checkbox" id="ef-quebrar"> Quebrar Escudo (gasta 1 ícone; o escudo do alvo fica inutilizado)</label>' : ''}
-    ${esp.includes('Agarrar') ? '<label class="cond-lbl"><input type="checkbox" id="ef-agarrar"> Agarrar (gasta 1 ícone)</label>' : ''}
-    <p class="nota">${c.perfBase ? 'O Dado de Façanha já garante um Golpe Perfurante.' : 'Sem Golpe Perfurante pelo Dado de Façanha.'}</p><button type="button" data-efx="aplicar">Aplicar ao herói</button></div>`;
+  const c = ultimoAtaque, esp = (c.prof.especial || []).map((n) => DE_ADVERSARIO[n]).filter(Boolean), D = DANOS_ESPECIAIS;
+  const opc = (k, id, txt) => `<label class="cond-lbl"><input type="checkbox" id="${id}"> <b>${D[k].nome}</b> (${D[k].custo}; ${DURA_ROTULO[D[k].ate]}): ${txt}</label>`;
+  return `<div class="efeitos" id="ef-form"><h4>Escolha os danos especiais</h4><p>Perda de Resistência base: <b>${c.prof.dano}</b>. Ícones de sucesso disponíveis: <b>${c.icones}</b>. Nada é aplicado até você confirmar.</p>
+    <label class="campo"><b>${D.pesado.nome}</b> (${D.pesado.custo}): soma ${a.nivel} (o Nível do adversário) por ícone<input type="number" id="ef-pesado" min="0" max="${c.icones}" value="0"></label>
+    ${esp.includes('perfurar') ? opc('perfurar', 'ef-perfurar', 'sobe o Dado de Façanha em +2 para um Golpe Perfurante') : ''}
+    ${esp.includes('quebrar') ? opc('quebrar', 'ef-quebrar', 'o escudo do herói fica inutilizado') : ''}
+    ${esp.includes('agarrar') ? opc('agarrar', 'ef-agarrar', 'o herói fica agarrado') : ''}
+    <p class="nota">${c.perfBase ? 'O Dado de Façanha já garante um Golpe Perfurante.' : 'Sem Golpe Perfurante pelo Dado de Façanha.'}</p>
+    <p class="atq-previa" id="ef-previa" role="status"></p><button type="button" data-efx="aplicar">Confirmar e aplicar ao herói</button></div>`;
+}
+// O que cada escolha provoca, calculado sem mudar nada (a prévia antes de confirmar)
+function lerEscolhas() {
+  const c = ultimoAtaque, a = mesa.advs.find((x) => x.id === c.advId), h = mesa.herois[c.alvoId]; if (!a || !h) return null; const d = derivar(h.ficha);
+  const pes = clamp(Math.round(num($('#ef-pesado')?.value)), 0, c.icones), perfurar = !!$('#ef-perfurar')?.checked, quebrar = !!$('#ef-quebrar')?.checked, agarrar = !!$('#ef-agarrar')?.checked;
+  const usados = pes + (perfurar ? 1 : 0) + (quebrar ? 1 : 0) + (agarrar ? 1 : 0), perda = c.prof.dano + pes * a.nivel, perf = c.perfBase || (perfurar && c.fac + 2 >= 10);
+  return { c, a, h, d, pes, perfurar, quebrar, agarrar, usados, perda, perf, depois: clamp(h.res - perda, 0, d.resMax) };
+}
+function previaEfeitos() {
+  const el = $('#ef-previa'); if (!el) return; const e = lerEscolhas(); if (!e) return;
+  const fica = [e.quebrar && DANOS_ESPECIAIS.quebrar.nome, e.agarrar && DANOS_ESPECIAIS.agarrar.nome].filter(Boolean);
+  el.innerHTML = `Ícones usados: <b>${e.usados}/${e.c.icones}</b>${e.usados > e.c.icones ? ' <span class="erro-txt">(passou do disponível)</span>' : ''}. Previsto: ${esc(e.h.nome)} perde <b>${e.perda}</b> de Resistência (${e.h.res} → ${e.depois})${e.perf ? '; <b>Golpe Perfurante</b>: depois você rola a Proteção' : ''}${fica.length ? `. Ficam ativos e o jogador é avisado: <b>${fica.join(', ')}</b>` : ''}.`;
 }
 function aplicarEfeitos() {
-  const c = ultimoAtaque; if (!c) return; const a = mesa.advs.find((x) => x.id === c.advId), h = mesa.herois[c.alvoId]; if (!a || !h) return;
-  const pes = clamp(Math.round(num($('#ef-pesado')?.value)), 0, c.icones), perfurar = !!$('#ef-perfurar')?.checked, quebrar = !!$('#ef-quebrar')?.checked, agarrar = !!$('#ef-agarrar')?.checked;
-  const usados = pes + (perfurar ? 1 : 0) + (quebrar ? 1 : 0) + (agarrar ? 1 : 0); if (usados > c.icones) return aviso(`Você marcou ${usados} efeitos, mas só há ${c.icones} ícone(s).`);
-  const perda = c.prof.dano + pes * a.nivel, d = derivar(h.ficha), perf = c.perfBase || (perfurar && c.fac + 2 >= 10), antes = h.res;
-  h.res = clamp(h.res - perda, 0, d.resMax); enviarAplicar(h, 'res', h.res);
+  const e = lerEscolhas(); if (!e) return; const { c, a, h, d, pes, quebrar, agarrar, perda, perf } = e;
+  if (e.usados > c.icones) return aviso(`Você marcou ${e.usados} efeitos, mas só há ${c.icones} ícone(s).`);
+  const antes = h.res; h.res = e.depois; enviarAplicar(h, 'res', h.res);
+  if (quebrar) addEfeito(h, 'quebrar'); if (agarrar) addEfeito(h, 'agarrar');
   registrar(`${h.nome} perde ${perda} de Resistência (${antes} → ${h.res})${pes ? `, com ${pes} Golpe(s) Pesado(s)` : ''}${quebrar ? '; o escudo foi quebrado' : ''}${agarrar ? '; foi agarrado' : ''}.`);
   ultimoAtaque.perf = perf; ultimoAtaque.aplicado = true; salvar(); render();
-  $('#tk-efeito').innerHTML = `<div class="efeitos"><p class="ok-txt">Aplicado: ${esc(h.nome)} perde <b>${perda}</b> de Resistência (agora ${h.res}/${d.resMax}).${quebrar ? ' O escudo foi quebrado.' : ''}${agarrar ? ' Foi agarrado.' : ''}</p>
+  $('#tk-efeito').innerHTML = `<div class="efeitos"><p class="ok-txt">Aplicado: ${esc(h.nome)} perde <b>${perda}</b> de Resistência (agora ${h.res}/${d.resMax}).${quebrar ? ' O escudo foi quebrado.' : ''}${agarrar ? ' Foi agarrado.' : ''}${quebrar || agarrar ? ' O jogador vê o aviso em "Efeitos ativos"; tire-o no cartão do herói quando acabar.' : ''}</p>
     ${perf ? `<h4>Golpe Perfurante: Proteção de ${esc(h.nome)}</h4><p>Proteção ${d.protDados}d${d.protAjuste ? ' ' + sinal(d.protAjuste) : ''} contra Ferimento ${c.prof.ferimento}.</p><label class="cond-lbl"><input type="checkbox" id="pr-desf"> Proteção Desfavorecida (habilidade do adversário)</label><button type="button" data-efx="protecao">Rolar Proteção</button>` : '<p class="nota">Sem Golpe Perfurante.</p>'}</div>`;
 }
 function rolarProtecao() {
@@ -502,6 +530,7 @@ document.addEventListener('click', (e) => {
   if (t.tagName === 'DIALOG') { t.close(); return; }
   const fechar = t.closest('[data-fechar]'); if (fechar) { fechar.closest('dialog').close(); return; }
   const step = t.closest('[data-step]'); if (step) { const [tp, id, campo, d] = step.dataset.step.split(':'), en = entidade(tp, id); if (en) definir(tp, id, campo, en[campo] + Number(d)); return; }
+  const ex = t.closest('[data-efeito-x]'); if (ex) { const [id, k] = ex.dataset.efeitoX.split(':'), h = mesa.herois[id]; if (h) { tirarEfeito(h, k); registrar(`${h.nome}: efeito removido.`); salvar(); render(); } return; }
   const cond = t.closest('[data-cond]'); if (cond) { const [id, k] = cond.dataset.cond.split(':'), h = mesa.herois[id]; if (h) { h[k] = !h[k]; registrar(`${h.nome}: ${COND.find(([c]) => c === k)[1]} ${h[k] ? 'marcado' : 'removido'}.`); enviarAplicar(h, k, h[k]); salvar(); render(); if (tkAtual) redesenharToken(); } return; }
   const aba = t.closest('[data-aba]'); if (aba) { irAba(aba.dataset.aba); return; }
   const f = t.closest('[data-ficha]'); if (f) { abrirFicha(f.dataset.ficha); return; }
@@ -545,7 +574,8 @@ document.addEventListener('change', (e) => {
   if (t.matches('[data-engaja]')) { const [aid, hid] = t.dataset.engaja.split(':'), a = mesa.advs.find((x) => x.id === aid); if (a) { a.engajaCom = t.checked ? [...new Set([...a.engajaCom, hid])] : a.engajaCom.filter((x) => x !== hid); if (t.checked && a.zona === 'reserva') a.zona = 'engajado'; salvar(); render(); atualizarTN(); } return; }
   if (t.matches('[data-nome-adv]')) { const a = mesa.advs.find((x) => x.id === t.dataset.nomeAdv); if (a) { a.nome = t.value.trim() || a.nome; salvar(); render(); const h = $('#dt-t'); if (h) h.textContent = a.nome; } return; }
   if (t.matches('[data-notas-adv]')) { const a = mesa.advs.find((x) => x.id === t.dataset.notasAdv); if (a) { a.notas = t.value; salvar(); } return; }
-  if (t.id === 'at-alvo' || t.id === 'at-prof') atualizarTN();
+  if (t.id === 'at-alvo' || t.id === 'at-prof') { atualizarTN(); atualizarEsp(); }
+  if (t.closest('#ef-form')) previaEfeitos();
   if (t.id === 'arq-fichas') importarArquivos([...t.files]);
   if (t.id === 'arq-mesa') importarArquivos([...t.files]);
   if (t.id === 'arq-img') { const f = t.files[0]; if (f && imgAlvo) reduzirImagem(f, 256).then((url) => { const a = mesa.advs.find((x) => x.id === imgAlvo); if (a) { a.img = url; salvar(); render(); redesenharToken(); } }).catch(() => aviso('Não consegui ler essa imagem.')); }
@@ -566,3 +596,4 @@ if (window.RedeUI) { RedeUI.on('ficha', receberFicha); Rede.on('presenca', () =>
 
 // ---------- início ----------
 irAba('combate'); render(); renderAdversarios();
+document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#ef-form')) previaEfeitos(); }); // a prévia acompanha o que se digita

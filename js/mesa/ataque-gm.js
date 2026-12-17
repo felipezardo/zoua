@@ -45,7 +45,7 @@
       else if (r.perf && isNaN(rating)) txt += ' Golpe Perfurante, mas a arma não tem valor de Ferimento.';
       if (g.fora) txt += ` ${adv.nome} está fora de combate.`;
       const heroi = Object.values(mesa.herois).find((h) => String(h.nome).trim() === String(r.heroi || '').trim());
-      if (Number(r.defender) > 0 && heroi) { heroi.bloqExtra = Math.max(heroi.bloqExtra || 0, Number(r.defender)); txt += ` ${r.heroi} usa Defender: Bloqueio +${r.defender} até o fim da rodada.`; }
+      if (Number(r.defender) > 0 && heroi) { heroi.bloqExtra = Math.max(heroi.bloqExtra || 0, Number(r.defender)); addEfeito(heroi, 'defender', { nome: `Defender (Bloqueio +${heroi.bloqExtra})`, texto: `seu Bloqueio sobe +${heroi.bloqExtra} até o fim da rodada.` }); txt += ` ${r.heroi} usa Defender: Bloqueio +${r.defender} até o fim da rodada.`; }
       if (r.pancada && !g.fora) { if (Number(r.forca) > Number(adv.nivel)) { adv.penDado = 1; txt += ` Pancada de Escudo: ${adv.nome} perde 1 dado até o fim da rodada.`; } else txt += ` Pancada de Escudo sem efeito: FORÇA ${r.forca} não supera o nível ${adv.nivel} de ${adv.nome}.`; }
     }
     registrar(txt); render(); CenaGM.sincronizar(true); RedeUI.aviso(txt); Rede.enviar('ataque-aplicado', { texto: txt });

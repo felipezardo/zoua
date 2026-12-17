@@ -216,6 +216,19 @@ const INFO = {
       ['História', 'Conhecimento e tradição: terras distantes, genealogias e lendas antigas.', 'reconhecer um símbolo de um reino antigo'] ] },
 };
 
+// ---------- Danos especiais: o que se faz gastando ícones de Sucesso de um ataque que acerta ----------
+// ate: 'agora' (resolve na hora), 'rodada' (some sozinho no fim da rodada) ou 'manual' (fica até o Historiador tirar). sigla: selo no token.
+const DANOS_ESPECIAIS = {
+  pesado: { nome: 'Golpe Pesado', custo: '1 ícone cada', texto: 'o alvo perde Resistência extra, igual ao Nível de FORÇA de quem ataca, por ícone gasto.', ate: 'agora', saber: 'pesado' },
+  perfurar: { nome: 'Perfurar', custo: '1 ícone', texto: 'eleva o Dado de Façanha e causa Golpe Perfurante: o alvo faz a Proteção contra o Ferimento da arma.', ate: 'agora', saber: 'perfurar' },
+  defender: { nome: 'Defender', custo: '1 ícone', texto: 'o Bloqueio de quem ataca sobe até o fim da rodada.', ate: 'rodada', sigla: 'D', saber: 'defender' },
+  pancada: { nome: 'Pancada de Escudo', custo: '1 ícone', texto: 'se a FORÇA superar o Nível do alvo, ele perde 1 dado até o fim da rodada.', ate: 'rodada', sigla: 'P', saber: 'pancada' },
+  quebrar: { nome: 'Quebrar Escudo', custo: '1 ícone', texto: 'o escudo do alvo fica inutilizado (sem o bônus dele) até ser consertado.', ate: 'manual', sigla: 'Q' },
+  agarrar: { nome: 'Agarrar', custo: '1 ícone', texto: 'o alvo fica agarrado até se soltar (veja o livro).', ate: 'manual', sigla: 'G' },
+};
+const DURA_ROTULO = { agora: 'na hora', rodada: 'até o fim da rodada', manual: 'fica até ser desfeito' };
+const DE_ADVERSARIO = { 'Perfurar': 'perfurar', 'Quebrar Escudo': 'quebrar', 'Agarrar': 'agarrar' };
+
 // ---------- Posturas e Tarefas de Combate ----------
 const POSTURAS = [
   { id: 'van', nome: 'Vanguarda', tipo: 'corpo a corpo', mod: 1, efeito: 'Seus ataques ganham (1d). Ataques corpo a corpo contra você também ganham (1d).',

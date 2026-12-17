@@ -224,3 +224,18 @@ table.tab tbody tr.sorteado th,table.tab tbody tr.sorteado td{font-weight:700}
 .bib-tipo{position:absolute;left:.3rem;bottom:1.85rem;padding:.05rem .4rem;background:var(--tinta);color:#fff;font:700 .62rem var(--titulo);font-variant:small-caps;letter-spacing:.05em;pointer-events:none}
 @media (max-width:900px){.visor-midia-ctl{left:.3rem;bottom:.3rem}.visor-midia-ctl button{padding:.22rem .4rem;font-size:.66rem}}
 .fila-add input{min-width:16rem}
+
+/* ---------- danos especiais e efeitos ativos ---------- */
+.danos-esp{margin:.5rem 0;padding:.4rem .7rem;border-left:3px solid var(--tinta);background:color-mix(in srgb,var(--tinta) 6%,transparent)}
+.danos-esp h5{margin:0 0 .2rem;font:700 .78rem var(--titulo);font-variant:small-caps;letter-spacing:.05em}
+.danos-esp h5 small{font:italic .72rem var(--corpo);opacity:.8;text-transform:none}
+.danos-esp ul{margin:0;padding-left:1.1rem}.danos-esp li{margin:.15rem 0;font-size:.85rem}
+.efeitos-ativos:empty{display:none}
+.efeitos-ativos{margin:.5rem 0;padding:.5rem .8rem;border:var(--duplo);background:var(--papel)}
+.efeitos-ativos h4{margin:0 0 .2rem;font-variant:small-caps;letter-spacing:.05em}.efeitos-ativos h4 small{font:italic .75rem var(--corpo);text-transform:none}
+.efeitos-ativos ul{margin:0;padding-left:1.1rem}
+.efeitos-lista{list-style:none;display:flex;flex-wrap:wrap;gap:.3rem;margin:.4rem 0;padding:0}
+.efeitos-lista li{display:flex;align-items:center;gap:.3rem;padding:.15rem .2rem .15rem .5rem;border:1px solid var(--tinta);font-size:.8rem}
+.efeitos-lista .mus-x{position:static;opacity:1;width:1.3rem;height:1.3rem}
+.atq-previa{margin:.4rem 0;padding:.3rem .5rem;border:1px dashed var(--tinta);font-size:.85rem}
+.erro-txt{color:#b3322c;font-weight:700}
