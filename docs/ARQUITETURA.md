@@ -5,7 +5,7 @@ O zoua é um **site estático** (HTML, CSS e JavaScript puros, sem build) com du
 ```
 index.html          ficha, Jornada e Cenas do jogador
 historiador.html    Mesa do Historiador
-css/                estilos (um arquivo por camada visual)
+css/                estilos (um arquivo por camada visual; oua.css, por último, é o tema do projeto de referência)
 js/dados/           dados do jogo: regras, bestiário, tabelas, exemplo
 js/comum/           código usado pelas duas páginas (cena, mapa, rolagem, música, arte…)
 js/jogador/         só da página do jogador (ficha, hub, Jornada e Cenas do jogador)
@@ -22,7 +22,7 @@ docs/               esta documentação
 Os scripts são clássicos (sem módulos) e compartilham funções globais; por isso **a ordem em `index.html` e `historiador.html` importa**:
 
 1. `js/dados/*`: constantes (`CULTURAS`, `ARMAS`, `ADVERSARIOS`, `TABELAS`…). Não dependem de nada.
-2. `js/comum/*`: ferramentas reutilizáveis (`criarVisor`, `Jornada`, `Biblioteca`, `Arte`, `Saber`, `Palco`, `Arrastar`).
+2. `js/comum/*`: ferramentas reutilizáveis (`criarVisor`, `Jornada`, `Biblioteca`, `Arte`, `Saber`, `Palco`, `Arrastar`). Os dados 3D são `dados-fisica.js` (`DadosFisica`: simulação, sem DOM) e `dados3d.js` (`Dados3D`: desenho em WebGL, skins e opções), ambos antes de `rolagem.js`.
 3. Código do papel: `js/jogador/*` ou `js/mesa/*`.
 4. `js/rede/*`: `Rede` (transporte e criptografia), `RedeUI` (janela da sala, feed de rolagens), `Nuvem` (imagens e áudios), e as pontes que ligam a rede ao papel.
 
@@ -38,6 +38,8 @@ Tudo passa criptografado (AES-GCM com a chave derivada do código da sala). `par
 | `rolagem` | todos | rolagem que aparece no feed da mesa |
 | `cena`, `cena-fim`, `cena-foco` | Historiador | cena atual, esconder cena, levar a vista dos jogadores |
 | `cena-pedir`, `cena-img-nuvem`, `cena-img-p` | jogador / Historiador | pedir e entregar imagens da cena (nuvem; pedaços como reserva); `cena-pedir` também aceita `midias: [chave]` |
+| `esquiva-pedir`, `esquiva-resposta` | Historiador / jogador | esquivar a favor: o jogador escolhe antes de o dano ser aplicado (livro, p. 98–99) |
+| `protecao-pedir`, `protecao-resultado`, `ferimento-gravidade` | Historiador / jogador | Golpe Perfurante: o jogador joga a Proteção e, se falhar no 1º Ferimento, a Gravidade (livro, p. 99 e 101) |
 | `cena-midia-ok`, `cena-midia` | Historiador | GIF/vídeo da cena já está inteiro na nuvem; pausar, tocar ou reiniciar para todos (`{key, tocando, t, ver}`) |
 | `token-mover` | jogador | mover o próprio token (se o Historiador permitir) |
 | `ataque-pedir`, `ataque-ok`, `ataque-negado`, `ataque-cancelar`, `ataque-resultado`, `ataque-aplicado` | jogador / Historiador | ataque pelo token: pedido, autorização, resultado e dano aplicado |
@@ -76,3 +78,11 @@ O canvas do visor só mostraria o primeiro quadro de um GIF, então `visor.js` p
 - Visual do livro: cantos retos, filetes vermelhos, papel liso; nada de sombra suave, degradê ou cantos arredondados (só tokens e rostos são redondos). Os estilos novos vão em `css/livro.css`.
 - Acessibilidade: botões com `aria-label`, foco visível por contorno, animações respeitam "reduzir movimento".
 - Segurança: nada de `innerHTML` com texto de outra pessoa sem passar por `esc()`; a criptografia usa só a Web Crypto do navegador.
+
+## Dados 3D e tema visual
+- **Só exibem.** O resultado vem das regras (`app.js`, `sombra.js`, `mesa.js`). `Dados3D.jogar(null, r, …)` simula o arremesso em `DadosFisica.simular` e, no fim, troca os rótulos das faces para o valor já sorteado ficar em cima. Não há dependência externa (sem `three` nem `cannon-es`).
+- A camada `.d3-palco` cobre a janela, tem `pointer-events: none` e dissolve sozinha; qualquer toque ou Esc leva os dados ao fim. `rolagem.js` mostra o cartão de resultado quando eles assentam (classe `.aguardando` enquanto isso).
+- Sem WebGL, com a animação desligada ou com "reduzir movimento", `rolagem.js` mostra só os dados 2D (corpo e tinta do mesmo tema).
+- Skin (Marfim, Obsidiana, Gondor) e o interruptor de animação ficam no painel de rolagens da barra (`RedeUI`), gravados em `localStorage` (`um-anel-dados-tema`, `um-anel-dados-anim`).
+- Imagens, fontes e máscaras de face vêm de `assets/oua/`; os rostos individuais de adversários, de `assets/adv/rosto-livro-*.png` (`ROSTO_PROPRIO` em `arte.js`).
+

@@ -43,6 +43,28 @@ const CULTURAS = {
     conjuntos: [[7,5,2],[7,4,3],[6,5,3],[6,4,4],[5,5,4],[6,6,2]],
     pericias: nivelP('1,2,2,2,0,0|0,2,0,2,0,2|0,2,1,2,0,2'), fav: ['Caçada', 'História'], prof: ['Lanças', 'Espadas'],
     tracos: ['Ágil','Alto','Bravo','Honrado','Severo','Sigiloso','Sincero','Sutil'] },
+  // ---- Suplementos: Povos das Terras Ermas e Valfenda ----
+  beornings: { nome: 'Beornings', padrao: 'Comum', base: { res: 22, esp: 6, blo: 12 }, suplemento: 'Povos das Terras Ermas, p. 2–4',
+    bencao: ['Furioso', 'Quando você está Ferido, todas as suas jogadas de Ataque e PROTEÇÃO são Favorecidas.'], traco: null,
+    conjuntos: [[5,7,2],[4,7,3],[5,6,3],[4,6,4],[5,5,4],[6,6,2]],
+    pericias: nivelP('3,2,2,2,0,1|1,1,3,1,0,1|0,1,1,0,1,0'), fav: ['Atletismo', 'Busca'], prof: ['Machados', 'Lanças'],
+    tracos: ['Bravo','Feroz','Generoso','Honrado','Rústico','Severo','Alto','Cauteloso'] },
+  elfosfloresta: { nome: 'Elfos da Floresta das Trevas', padrao: 'Frugal', base: { res: 18, esp: 8, blo: 14 }, suplemento: 'Povos das Terras Ermas, p. 5–7',
+    bencao: ['Povo Crepuscular', 'Quando você está em uma floresta, ou à noite, você pode gastar 1 ponto de Esperança para obter um sucesso Mágico em um teste de perícia.'], traco: null,
+    conjuntos: [[5,2,7],[4,3,7],[5,3,6],[4,4,6],[5,4,5],[6,2,6]],
+    pericias: nivelP('1,2,2,2,2,1|0,0,0,1,0,1|0,3,2,1,0,2'), fav: ['Furtividade', 'Vigilância'], prof: ['Arcos', 'Lanças'],
+    tracos: ['Astuto','Belo','Feroz','Olhar Aguçado','Alegre','Orgulhoso','Sigiloso','Ágil'] },
+  homensfloresta: { nome: 'Homens da Floresta das Terras Ermas', padrao: 'Frugal', base: { res: 22, esp: 8, blo: 10 }, suplemento: 'Povos das Terras Ermas, p. 8–10',
+    bencao: ['Madeira-Goer', 'Adicione +2 ao seu nível de Aparar (Bloqueio) ao lutar em uma floresta.'], traco: null,
+    conjuntos: [[2,5,7],[3,4,7],[3,5,6],[4,4,6],[4,5,5],[2,6,6]],
+    pericias: nivelP('0,2,3,3,1,1|1,0,0,2,0,1|0,2,0,2,1,0'), fav: ['Caçada', 'Cura'], prof: ['Machados', 'Arcos'],
+    tracos: ['Astuto','Ansioso','Fiel','Paciente','Severo','Ágil','Sincero','Cauteloso'] },
+  altoselfos: { nome: 'Altos Elfos de Valfenda', padrao: 'Próspero', base: { res: 22, esp: 6, blo: 12 }, bonusAttr: true, suplemento: 'Valfenda, p. 10–12',
+    bencao: ['Elfo', 'Se você não estiver Arrasado, você pode gastar 1 ponto de Esperança para obter um sucesso Mágico em um teste de perícia. Além disso, adicione 1 ponto a um atributo de sua escolha (use o seletor ao lado).'],
+    traco: ['Atingido pelo Desafio', 'Os Alto Elfos nunca esquecem realmente a marca que a Sombra deixa em seu espírito. Você pode remover os pontos de Sombra acumulados exclusivamente durante uma Fase da Sociedade de Yule.'],
+    conjuntos: [[5,2,7],[4,3,7],[5,3,6],[4,4,6],[5,4,5],[6,2,6]],
+    pericias: nivelP('2,2,2,0,2,2|0,1,0,2,1,2|0,0,0,0,0,3'), fav: ['Vigilância', 'Cura'], prof: ['Lanças', 'Espadas'],
+    tracos: ['Belo','Olhar Aguçado','Nobre','Inquisitivo','Alegre','Orgulhoso','Sutil','Teimoso'] },
 };
 
 // Recompensas: uma na criação (VALOR 1) e uma nova a cada nível de VALOR (máx. 6).
@@ -79,12 +101,12 @@ const VIRTUDES = [
   { c: 'bardeses', id: 'passaros', nome: 'A Língua dos Pássaros', desc: 'Fale com pássaros; ao ar livre, uma vez por Combate, Conselho ou Viagem, fique Inspirado em uma jogada.' },
   { c: 'bardeses', id: 'matador', nome: 'Matador de Dragões', desc: 'Contra criaturas de Poder 2 ou mais, todos os seus ataques são Favorecidos.' },
   // Elfos
-  { c: 'elfos', id: 'arqueria', nome: 'Arqueria Mortal', desc: 'Com Arco (não Grande) na Retaguarda, use Preparar Disparo como ação secundária.' },
-  { c: 'elfos', id: 'invisivel', nome: 'Contra o Invisível', desc: 'Testes de Sombra por Pavor Favorecidos; (1d) contra espíritos malignos e fantasmas.' },
-  { c: 'elfos', id: 'elbereth', nome: 'Elbereth Gilthoniel!', desc: 'Esperança máxima +1. Na Fase de Aventura, fique Inspirado em jogadas iguais à sua SABEDORIA.', ef: { esp: 1 } },
-  { c: 'elfos', id: 'luzir', nome: 'Luzir de Ira', desc: 'Ao acertar, o adversário também perde 1 de Ódio/Determinação, mais 1 por ícone de Sucesso.' },
-  { c: 'elfos', id: 'memoria', nome: 'Memória dos Tempos Antigos', desc: 'Eventos de Jornada rolam como se a região fosse um nível mais segura; você pode cobrir também o papel de Batedor.' },
-  { c: 'elfos', id: 'sonhos', nome: 'Sonhos Élficos', desc: 'Não precisa dormir; o Descanso Curto vale como Descanso Prolongado.' },
+  { c: ['elfos', 'elfosfloresta', 'altoselfos'], id: 'arqueria', nome: 'Arqueria Mortal', desc: 'Com Arco (não Grande) na Retaguarda, use Preparar Disparo como ação secundária.' },
+  { c: ['elfos', 'elfosfloresta', 'altoselfos'], id: 'invisivel', nome: 'Contra o Invisível', desc: 'Testes de Sombra por Pavor Favorecidos; (1d) contra espíritos malignos e fantasmas.' },
+  { c: ['elfos', 'altoselfos'], id: 'elbereth', nome: 'Elbereth Gilthoniel!', desc: 'Esperança máxima +1. Na Fase de Aventura, fique Inspirado em jogadas iguais à sua SABEDORIA.', ef: { esp: 1 } },
+  { c: ['elfos', 'elfosfloresta', 'altoselfos'], id: 'luzir', nome: 'Luzir de Ira', desc: 'Ao acertar, o adversário também perde 1 de Ódio/Determinação, mais 1 por ícone de Sucesso.' },
+  { c: ['elfos', 'altoselfos'], id: 'memoria', nome: 'Memória dos Tempos Antigos', desc: 'Eventos de Jornada rolam como se a região fosse um nível mais segura; você pode cobrir também o papel de Batedor.' },
+  { c: ['elfos', 'elfosfloresta', 'altoselfos'], id: 'sonhos', nome: 'Sonhos Élficos', desc: 'Não precisa dormir; o Descanso Curto vale como Descanso Prolongado.' },
   // Hobbits
   { c: 'hobbits', id: 'desaparecer', nome: 'Arte de Desaparecer', desc: 'Havendo qualquer chance de se esconder, teste FURTIVIDADE: no sucesso você simplesmente desaparece.' },
   { c: 'hobbits', id: 'coragem', nome: 'Coragem no Aperto', desc: 'Arrasado, Exausto ou Ferido, você está Inspirado em todas as jogadas.' },
@@ -106,6 +128,28 @@ const VIRTUDES = [
   { c: 'patrulheiros', id: 'realeza', nome: 'Realeza Revelada', desc: 'Uma vez por combate, na Posição Aberta, use Inspirar Camaradas; a Companhia fica Inspirada na rodada seguinte.' },
   { c: 'patrulheiros', id: 'patr_res', nome: 'Resistência do Patrulheiro', desc: 'Resistência máxima +1. Sem armadura (ou de couro sem Elmo) e sem escudo, nunca ganha Fadiga de viagem.', ef: { res: 1 } },
   { c: 'patrulheiros', id: 'ermos', nome: 'Vida nos Ermos', desc: 'Em EXPLORAÇÃO, CAÇADA ou VIAGEM, gaste 1 Esperança para sucesso Mágico; pode cobrir mais de um papel na Jornada.' },
+  // Beornings (Povos das Terras Ermas, p. 4)
+  { c: 'beornings', id: 'encantobeorn', nome: 'O Encantamento de Beorn', desc: 'Escolha três Perícias de FORÇA (Fascínio, Atletismo, Vigilância, Caçada, Música, Ofício) e marque-as com um ponto (ou pata de urso!). Ao usar qualquer uma, gaste 1 Esperança para obter um sucesso Mágico.' },
+  { c: 'beornings', id: 'irmaourso', nome: 'Irmão para os Ursos', desc: 'Resistência máxima +1. Você não perde (1d) nos ataques de Briga, e seus ataques desarmados produzem Golpe Perfurante com a runa, com Ferimento 12. Pode se comunicar com ursos por testes de CORTESIA, PERSUASÃO ou MÚSICA.', ef: { res: 1 } },
+  { c: 'beornings', id: 'grandeforca', nome: 'Grande Força', desc: 'Ao infligir Dano Especial, adicione +2 ao seu nível de FORÇA em um Golpe Pesado.' },
+  { c: 'beornings', id: 'casaco', nome: 'Casaco de Pele', desc: 'Se você usar uma armadura de couro ou nenhuma armadura, ganha (1d) nos testes de PROTEÇÃO.' },
+  { c: 'beornings', id: 'ruptor', nome: 'Golpe Ruptor', desc: 'Ao conseguir um Golpe Perfurante em ataque corpo a corpo, a jogada de PROTEÇÃO do alvo é Desfavorecida.' },
+  { c: 'beornings', id: 'bolos', nome: 'Bolos de Mel Duas Vezes Assados', desc: 'Cada vez que você ganha Fadiga em um Evento de Jornada, ganha 1 ponto a menos. Além disso, aumente a Sociedade da sua Companhia em 1 ponto.' },
+  // Elfos da Floresta das Trevas (Povos das Terras Ermas, p. 7): Contra o Invisível, Arqueria Mortal, Luzir de Ira e Sonhos Élficos são as mesmas dos Elfos de Lindon
+  { c: 'elfosfloresta', id: 'luzes', nome: 'Luzes Élficas', desc: 'Gaste 1 Esperança para acender tocha ou lâmpada com chama mágica: o Historiador escolhe um grupo de criaturas que a vejam, de PODER total até sua SABEDORIA, que devem se aproximar. Você controla a luz à vontade, mesmo à distância. Se atacados perto da luz, os inimigos ficam surpresos (sem saraivada de abertura nem ações na primeira rodada de perto) e lutam como Cansados (Exaustos) nas duas primeiras rodadas.' },
+  { c: 'elfosfloresta', id: 'tiros', nome: 'Tiros no Escuro', desc: 'Quando você está em uma floresta, ou à noite, você é Inspirado em todas as suas rolagens de combate.' },
+  // Homens da Floresta das Terras Ermas (Povos das Terras Ermas, p. 10)
+  { c: 'homensfloresta', id: 'cacador', nome: 'A Resolução do Caçador', desc: 'Se você não estiver Ferido ou Arrasado, gaste 1 Esperança para recuperar Resistência igual ao seu CORAÇÃO ou VALOR, o que for maior.' },
+  { c: 'homensfloresta', id: 'remedios', nome: 'Remédios Herbais', desc: 'Você ganha (1d) em todos os testes de CURA. No final de uma jornada, pode fazer um teste de CURA para reduzir sua Fadiga acumulada (além de rolar VIAGEM).' },
+  { c: 'homensfloresta', id: 'exploracaoflor', nome: 'Exploração Florestal', desc: 'Suas saraivadas de abertura e ataques corpo a corpo feitos na primeira rodada de uma batalha são Favorecidos.' },
+  { c: 'homensfloresta', id: 'caoflor', nome: 'Cão da Floresta das Trevas', desc: 'Um cão-lobo o acompanha. Ganhe (1d) em VIGILÂNCIA ou CAÇADA se o cão estiver com você. Em combate o cão conta como outro herói em postura corpo a corpo, e o primeiro ataque corpo a corpo contra você a cada rodada perde (1d). Se você sofrer um Golpe Perfurante, pode cancelá-lo ferindo o cão (fora de combate pelo resto da cena; volta na próxima sessão com sucesso em CURA).' },
+  { c: 'homensfloresta', id: 'vignatural', nome: 'Vigilância Natural', desc: 'Em testes de VIGILÂNCIA, EXPLORAÇÃO ou BUSCA, gaste 1 Esperança para obter um sucesso Mágico. Você pode cobrir a função de vigia além de qualquer outra durante uma jornada.' },
+  { c: 'homensfloresta', id: 'estancamento', nome: 'Música de Estancamento', desc: 'Esperança máxima +1. Você pode testar MÚSICA para administrar Primeiros Socorros ou salvar heróis Morrendo (além de CURA).', ef: { esp: 1 } },
+  // Altos Elfos de Valfenda (Valfenda, p. 12): escolhem também entre as dos Elfos de Lindon
+  { c: 'altoselfos', id: 'artifice', nome: 'Artífice de Eregion', desc: 'No próximo Yule, adicione uma Recompensa Encantada de artesanato Élfico a uma arma, ou crie um Artefato Maravilhoso. Em qualquer Fase da Sociedade, teste OFÍCIO ou HISTÓRIA: com sucesso, aprenda tudo sobre as qualidades de um único Artefato ou Item Maravilhoso da Companhia.' },
+  { c: 'altoselfos', id: 'belezaestrelas', nome: 'Beleza das Estrelas', desc: 'Esperança máxima +1. Como porta-voz num conselho, aumente seu limite de tempo em 1, OU faça todos os mortais presentes reterem só uma vaga lembrança do que foi dito (efeito mágico menor, que aumenta a Vigilância do Olho).', ef: { esp: 1 } },
+  { c: 'altoselfos', id: 'poderprimogenito', nome: 'Poder do Primogênito', desc: 'Quando um adversário gasta um ponto de Ódio ou Determinação para ativar uma Habilidade Mortal, você pode gastar 1 ponto de Esperança para cancelar seus efeitos.' },
+  { c: 'altoselfos', id: 'eldar', nome: 'Habilidade dos Eldar', desc: 'Quando rolar a runa no Dado de Façanha, o resultado conta como um sucesso Mágico sem precisar gastar Esperança.' },
 ];
 
 // Equipamento de guerra: nome, Dano, Ferimento, Carga, Proficiência, notas
@@ -223,8 +267,9 @@ const DANOS_ESPECIAIS = {
   perfurar: { nome: 'Perfurar', custo: '1 ícone', texto: 'eleva o Dado de Façanha e causa Golpe Perfurante: o alvo faz a Proteção contra o Ferimento da arma.', ate: 'agora', saber: 'perfurar' },
   defender: { nome: 'Defender', custo: '1 ícone', texto: 'o Bloqueio de quem ataca sobe até o fim da rodada.', ate: 'rodada', sigla: 'D', saber: 'defender' },
   pancada: { nome: 'Pancada de Escudo', custo: '1 ícone', texto: 'se a FORÇA superar o Nível do alvo, ele perde 1 dado até o fim da rodada.', ate: 'rodada', sigla: 'P', saber: 'pancada' },
-  quebrar: { nome: 'Quebrar Escudo', custo: '1 ícone', texto: 'o escudo do alvo fica inutilizado (sem o bônus dele) até ser consertado.', ate: 'manual', sigla: 'Q' },
-  agarrar: { nome: 'Agarrar', custo: '1 ícone', texto: 'o alvo fica agarrado até se soltar (veja o livro).', ate: 'manual', sigla: 'G' },
+  quebrar: { nome: 'Quebrar Escudo', custo: '1 ícone', texto: 'o alvo perde o bônus de Bloqueio do escudo (escudo com Recompensa ou qualidade mágica não quebra).', ate: 'manual', sigla: 'Q' },
+  agarrar: { nome: 'Agarrar', custo: '1 ícone', texto: 'a vítima só pode lutar em Posição de Vanguarda, com ataques de Briga; liberta-se gastando um ícone de Sucesso de um ataque bem-sucedido.', ate: 'manual', sigla: 'G' },
+  esquiva: { nome: 'Esquivou a favor', custo: '', texto: 'sua próxima ação principal é recuperar a posição de luta (livro, p. 98–99).', ate: 'manual', sigla: 'E' },
 };
 const DURA_ROTULO = { agora: 'na hora', rodada: 'até o fim da rodada', manual: 'fica até ser desfeito' };
 const DE_ADVERSARIO = { 'Perfurar': 'perfurar', 'Quebrar Escudo': 'quebrar', 'Agarrar': 'agarrar' };

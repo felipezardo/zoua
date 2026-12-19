@@ -10,8 +10,8 @@
   const nomeFacanha = (v) => (v === 11 ? 'Runa de Gandalf' : v === 12 ? 'Olho de Sauron' : String(v));
   // Dado 2D: corpo e tinta nas cores do tema escolhido (ver Dados3D e css/oua.css). A máscara é a mesma face do dado 3D.
   const MASC = new URL('assets/oua/dados/', document.baseURI).href; // absoluta: url() em variável CSS é relativa ao .css, não à página
-  const mascaraFacanha = (v) => `${MASC}feat-die-mask-${v <= 10 ? v : v === 11 ? 'G' : 'Eye'}.png`;
-  const mascaraSucesso = (v) => `${MASC}success-die-mask-${v}.png`;
+  const mascaraFacanha = (v) => `${MASC}feat-die-mask-${v <= 10 ? v : v === 11 ? 'G' : 'Eye'}.webp`;
+  const mascaraSucesso = (v) => `${MASC}success-die-mask-${v}.webp`;
   const tile = (tipo, v, cls, i) => `<span class="dado ${tipo === 'f' ? 'dado-f' : 'dado-s'} ${cls}" style="--i:${i};--m:url('${tipo === 'f' ? mascaraFacanha(v) : mascaraSucesso(v)}')"><i class="d-corpo"></i><i class="d-tinta"></i></span>`;
 
   function tilesFacanha(r, mini) {

@@ -11,7 +11,7 @@
     podeMover: (t) => !!(cena && cena.moverLivre && t.meu), encaixar: () => !!(cena && cena.encaixar),
     aoMover: (id, x, y) => { if (gmId && Rede.conectado()) Rede.enviar('token-mover', { id, x, y, heroi: meuNome() }, gmId); } });
   Palco.ligar($('#cena-visor'), visor, { chave: 'jogador', grade: document.querySelector('#vista-cenas .cena-grade') });
-  RedeUI.cenaJogador = { visor, imgs, midias, get cena() { return cena; } };
+  RedeUI.cenaJogador = { visor, imgs, midias, perfInfo, get cena() { return cena; } };
   RedeUI.feedVisivel = () => !$('#vista-cenas').hidden;
   RedeUI.montarFeed($('#cena-feed'));
 
@@ -22,16 +22,24 @@
   const armas = () => (typeof armaAtual === 'function' ? [0, 1, 2, 3].map((i) => [i, armaAtual(i)]).filter(([, a]) => a) : []);
   const PODE_PERFURAR = ['Arcos', 'Lanças', 'Espadas'];
   const BLOQUEIO_DEFENDER = { Machados: 1, Briga: 1, Espadas: 2, Lanças: 3 };
+  // Perfurar (livro, p. 99, conforme o texto conferido pelo Historiador): cada ícone gasto soma ao resultado numérico do Dado de Façanha +1 (Espadas), +2 (Arcos) ou +3 (Lanças),
+  // no máximo 10; com 10 o golpe é Perfurante. Runa e Olho não são alterados. Adversários: +2 por ícone, qualquer arma (p. 144). Mãos Inclementes soma +1 ao usar Perfurar.
+  function perfInfo(r, g) {
+    const at = r.atq || {}, fac = Number(at.fac) || 0, minP = at.minPerf || 10, n = r.icones || 0, por = at.porIcone || 1, facCom = (k) => (k ? Math.min(10, fac + por * k + (at.maos ? 1 : 0)) : fac);
+    let precisa = 0; for (let k = 1; k <= n && !precisa; k++) if (facCom(k) >= minP) precisa = k;
+    return { at, fac, minP, por, facCom, precisa, perfOk: !!at.perf || facCom(g.perfN) >= minP };
+  }
+  const livres = (r, g) => (r.icones || 0) - g.perfN - (g.defender ? 1 : 0) - (g.pancada ? 1 : 0);
   function pintarGasto() {
     const r = atq.r, g = atq.gasto, n = r.icones || 0, a = r.arma || {}, pes = (r.atq && r.atq.pesado) || 0;
-    const podePerf = PODE_PERFURAR.includes(a.p) && !(r.atq && r.atq.perf) && !r.olho && n > 0, bonusDef = BLOQUEIO_DEFENDER[a.p] || 0, podeDef = bonusDef > 0 && !a.dist && !/à distância/i.test(a.nt || ''), podePanc = !!(r.atq && r.atq.escudo) && !/à distância/i.test(a.nt || ''), max = n - (g.perf ? 1 : 0) - (g.defender ? 1 : 0) - (g.pancada ? 1 : 0);
+    const pf = perfInfo(r, g), podePerf = (PODE_PERFURAR.includes(a.p) || a.n === 'Adaga') && !r.olho && n > 0, bonusDef = BLOQUEIO_DEFENDER[a.p] || 0, podeDef = bonusDef > 0 && !a.dist && !/à distância/i.test(a.nt || ''), podePanc = !!(r.atq && r.atq.escudo) && !/à distância/i.test(a.nt || ''), max = livres(r, g);
     caixaAtq.hidden = false;
     caixaAtq.innerHTML = `<h4>Acertou ${esc(atq.alvo)}! ${(window.Saber ? Saber.btn : () => '')('ataque')}</h4><p class="atq-msg">Você tem <b>${n}</b> ícone${n > 1 ? 's' : ''} de Sucesso. Como gastá-lo${n > 1 ? 's' : ''}?</p>
       <div class="atq-gasto"><span>Golpe Pesado ${(window.Saber ? Saber.btn : () => '')('pesado')} <small>(+${pes} de dano cada)</small></span><span class="atq-step"><button type="button" data-atq="menos" aria-label="Menos Golpe Pesado" ${g.pesado <= 0 ? 'disabled' : ''}>−</button><b>${g.pesado}</b><button type="button" data-atq="mais" aria-label="Mais Golpe Pesado" ${g.pesado >= max ? 'disabled' : ''}>+</button></span></div>
-      ${podePerf ? `<label class="atq-perf"><input type="checkbox" data-atq="perf" ${g.perf ? 'checked' : ''}> Perfurar (1 ícone): o golpe conta como Perfurante e o adversário faz a Proteção</label>${(window.Saber ? Saber.btn : () => '')('perfurante')}` : ''}
+      ${podePerf ? (pf.at.perf ? '<p class="nota">Seu Dado de Façanha já produz um Golpe Perfurante: não é preciso gastar ícones em Perfurar.</p>' : `<div class="atq-gasto"><span>Perfurar ${(window.Saber ? Saber.btn : () => '')('perfurar')} <small>(Dado de Façanha ${pf.fac} → <b>${pf.facCom(g.perfN)}</b>, máximo 10; cada ícone soma +${pf.por} com esta arma${pf.at.maos ? ', mais +1 de Mãos Inclementes' : ''}. ${pf.precisa ? `Para o Golpe Perfurante você precisa de ${pf.precisa} ícone${pf.precisa > 1 ? 's' : ''}.` : `Mesmo com todos os ícones não chega a ${pf.minP}.`})</small></span><span class="atq-step"><button type="button" data-atq="perfmenos" aria-label="Menos ícones em Perfurar" ${g.perfN <= 0 ? 'disabled' : ''}>−</button><b>${g.perfN}</b><button type="button" data-atq="perfmais" aria-label="Mais ícones em Perfurar" ${max < 1 || pf.facCom(g.perfN) >= pf.minP ? 'disabled' : ''}>+</button></span></div>`) : ''}
       ${podeDef ? `<label class="atq-perf"><input type="checkbox" data-atq="defender" ${g.defender ? 'checked' : ''} ${!g.defender && max < 1 ? 'disabled' : ''}> Defender (1 ícone): seu Bloqueio sobe +${bonusDef} até o fim da rodada</label>${(window.Saber ? Saber.btn : () => '')('defender')}` : ''}
       ${podePanc ? `<label class="atq-perf"><input type="checkbox" data-atq="pancada" ${g.pancada ? 'checked' : ''} ${!g.pancada && max < 1 ? 'disabled' : ''}> Pancada de Escudo (1 ícone): se sua FORÇA superar o nível dele, ele perde 1 dado na rodada</label>${(window.Saber ? Saber.btn : () => '')('pancada')}` : ''}
-      <p class="nota atq-previa">Previsto: o adversário perde <b>${(Number(a.d) || 0) + g.pesado * pes}</b> de Resistência${g.perf ? ', com Golpe Perfurante (ele faz a Proteção)' : ''}${g.defender ? `. Defender: Bloqueio +${bonusDef} até o fim da rodada (aparece em "Efeitos ativos")` : ''}${g.pancada ? '. Pancada de Escudo: vale só até o fim da rodada' : ''}. Nada é aplicado até você confirmar.</p>
+      <p class="nota atq-previa">Previsto: o adversário perde <b>${(Number(a.d) || 0) + g.pesado * pes}</b> de Resistência${pf.perfOk ? ', com Golpe Perfurante (ele faz a Proteção)' : ''}${g.defender ? `. Defender: Bloqueio +${bonusDef} até o fim da rodada (aparece em "Efeitos ativos")` : ''}${g.pancada ? '. Pancada de Escudo: vale só até o fim da rodada' : ''}. Nada é aplicado até você confirmar.</p>
       <button type="button" data-atq="confirmar">Confirmar e aplicar o dano</button>`;
   }
   function pintarAtq() {
@@ -46,11 +54,13 @@
     const ar = armas();
     caixaAtq.innerHTML = `<h4>Atacar ${esc(t.nome)} ${(window.Saber ? Saber.btn : () => '')('ataque')}</h4>` + (ar.length ? `<div class="atq-armas">${ar.map(([i, a]) => `<button type="button" class="atq-arma" data-atq="arma" data-i="${i}"><b>${esc(a.n)}</b><small>Dano ${a.d} · Ferimento ${a.f}</small></button>`).join('')}</div><p class="nota">Usa as armas e os valores da sua ficha. O Historiador precisa autorizar a rolagem; o dano é aplicado ao acertar.</p>` : '<p class="nota">Escolha uma arma na sua ficha (seção de combate) para poder atacar.</p>');
   }
-  caixaAtq.addEventListener('change', (e) => { const k = e.target.dataset.atq; if (['perf', 'defender', 'pancada'].includes(k) && atq && atq.gasto) { const g = atq.gasto; g[k === 'perf' ? 'perf' : k] = e.target.checked; g.pesado = Math.max(0, Math.min(g.pesado, (atq.r.icones || 0) - (g.perf ? 1 : 0) - (g.defender ? 1 : 0) - (g.pancada ? 1 : 0))); pintarGasto(); } });
+  caixaAtq.addEventListener('change', (e) => { const k = e.target.dataset.atq; if (['defender', 'pancada'].includes(k) && atq && atq.gasto) { const g = atq.gasto; g[k] = e.target.checked; g.pesado = Math.max(0, Math.min(g.pesado, livres(atq.r, g))); pintarGasto(); } });
   caixaAtq.addEventListener('click', (e) => {
     const b = e.target.closest('[data-atq]'); if (!b) return;
     if (atq && atq.estado === 'gastando' && atq.gasto) { const g = atq.gasto;
-      if (b.dataset.atq === 'mais') { if (g.pesado < (atq.r.icones || 0) - (g.perf ? 1 : 0) - (g.defender ? 1 : 0) - (g.pancada ? 1 : 0)) g.pesado++; return pintarGasto(); }
+      if (b.dataset.atq === 'mais') { if (g.pesado < livres(atq.r, g)) g.pesado++; return pintarGasto(); }
+      if (b.dataset.atq === 'perfmais') { if (livres(atq.r, g) >= 1 && !perfInfo(atq.r, g).perfOk) { g.perfN++; g.pesado = Math.max(0, Math.min(g.pesado, livres(atq.r, g))); } return pintarGasto(); }
+      if (b.dataset.atq === 'perfmenos') { if (g.perfN > 0) g.perfN--; return pintarGasto(); }
       if (b.dataset.atq === 'menos') { if (g.pesado > 0) g.pesado--; return pintarGasto(); }
       if (b.dataset.atq === 'confirmar') return enviarResultadoAtq();
       return; }
@@ -70,12 +80,12 @@
   // a rolagem normal da ficha avisa quando um ataque termina: manda o resultado ao Historiador, que aplica dano e ferimento
   window.aoAtaqueRolado = (r) => {
     if (!atq || atq.estado !== 'rolando') return; atq.r = r;
-    if (r.ok && (r.icones || 0) > 0) { atq.estado = 'gastando'; atq.gasto = { pesado: r.icones, perf: false, defender: false, pancada: false }; pintarAtq(); return; } // escolhe como gastar os ícones
+    if (r.ok && (r.icones || 0) > 0) { atq.estado = 'gastando'; atq.gasto = { pesado: r.icones, perfN: 0, defender: false, pancada: false }; pintarAtq(); return; } // escolhe como gastar os ícones
     enviarResultadoAtq();
   };
   function enviarResultadoAtq() {
-    const r = atq.r, a = r.arma || {}, g = atq.gasto || { pesado: 0, perf: false, defender: false, pancada: false };
-    Rede.enviar('ataque-resultado', { rid: atq.rid, tokenId: atq.tokenId, heroi: (typeof state !== 'undefined' && state.nome) || 'Jogador', arma: a.n, dano: a.d, ferim: a.f, ok: !!r.ok, grau: r.grau, icones: r.ok ? g.pesado : 0, pesado: r.atq ? r.atq.pesado : 0, perf: !!(r.atq && r.atq.perf) || g.perf, defender: g.defender ? (BLOQUEIO_DEFENDER[a.p] || 0) : 0, pancada: !!g.pancada, forca: r.atq ? r.atq.forca : 0 }, gmId);
+    const r = atq.r, a = r.arma || {}, g = atq.gasto || { pesado: 0, perfN: 0, defender: false, pancada: false };
+    Rede.enviar('ataque-resultado', { rid: atq.rid, tokenId: atq.tokenId, heroi: (typeof state !== 'undefined' && state.nome) || 'Jogador', arma: a.n, dano: a.d, ferim: a.f, ok: !!r.ok, grau: r.grau, icones: r.ok ? g.pesado : 0, pesado: r.atq ? r.atq.pesado : 0, perf: perfInfo(r, g).perfOk, defender: g.defender ? (BLOQUEIO_DEFENDER[a.p] || 0) : 0, pancada: !!g.pancada, forca: r.atq ? r.atq.forca : 0 }, gmId);
     atq = null; setTimeout(pintarAtq, 0);
   }
 

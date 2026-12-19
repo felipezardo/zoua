@@ -86,10 +86,11 @@ async function importarArquivos(files) {
 const redeOn = () => typeof Rede !== 'undefined' && Rede.conectado();
 // Efeitos que duram além do ataque (Defender, Quebrar Escudo, Agarrar…): ficam no herói, aparecem no token e na ficha do jogador
 function addEfeito(h, id, extra) {
-  const d = DANOS_ESPECIAIS[id]; if (!d) return; const e = { id, nome: (extra && extra.nome) || d.nome, texto: (extra && extra.texto) || d.texto, ate: d.ate, sigla: d.sigla || '!' };
+  const d = DANOS_ESPECIAIS[id] || {}; extra = extra || {}; const e = { id, nome: extra.nome || d.nome, texto: extra.texto || d.texto, ate: extra.ate || d.ate || 'manual', sigla: extra.sigla || d.sigla || '!' };
   h.efeitos = (h.efeitos || []).filter((x) => x.id !== id).concat([e]); enviarAplicar(h, 'efeitos', h.efeitos);
 }
-function tirarEfeito(h, id) { h.efeitos = (h.efeitos || []).filter((x) => x.id !== id); if (id === 'defender') h.bloqExtra = 0; enviarAplicar(h, 'efeitos', h.efeitos); }
+function tirarEfeito(h, id) { h.efeitos = (h.efeitos || []).filter((x) => x.id !== id); if (id === 'defender') h.bloqExtra = 0; if (id === 'moderado') { h.ferido = false; enviarAplicar(h, 'ferido', false); } // Ferimento Moderado: some no fim do combate (livro, p. 101)
+  enviarAplicar(h, 'efeitos', h.efeitos); }
 const efeitosHeroiHTML = (h) => ((h.efeitos || []).length ? `<ul class="efeitos-lista" aria-label="Efeitos ativos de ${esc(h.nome)}">${h.efeitos.map((e) => `<li title="${esc(e.texto)}"><b>${esc(e.nome)}</b> <small>${esc(DURA_ROTULO[e.ate] || '')}</small><button type="button" class="mus-x" data-efeito-x="${h.id}:${e.id}" aria-label="Tirar ${esc(e.nome)} de ${esc(h.nome)}">×</button></li>`).join('')}</ul>` : '');
 function enviarAplicar(h, campo, valor) { if (redeOn()) Rede.enviar('aplicar', { alvo: h.nome, campo, valor }); }
 const heroiOnline = (h) => redeOn() && [...Rede.presentes.values()].some((p) => p.papel === 'jogador' && p.nome === h.nome);
@@ -250,7 +251,7 @@ function renderCombate() {
 // Ordem de resolução do combate: heróis por posição (Vanguarda, Aberta, Defensiva, Retaguarda), depois os adversários por zona
 function ordemCombate() { const hs = Object.values(mesa.herois); return [...LANES.flatMap(([id]) => hs.filter((h) => (h.postura || '') === id).map((h) => ['h', h, laneDe(h)[1]])), ...ZONAS.flatMap(([id, n]) => mesa.advs.filter((a) => a.zona === id).map((a) => ['a', a, n]))]; }
 function iniciarCombate() { const c = mesa.combate; c.ativo = true; c.rodada = c.saraivada ? 0 : 1; c.fase = c.saraivada ? 'saraivada' : 'posicao'; limparAgiu(); registrar(c.saraivada ? 'Combate iniciado: Saraivadas de Abertura.' : 'Combate iniciado: rodada 1, Posição.'); salvar(); render(); }
-function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; h.bloqExtra = 0; if ((h.efeitos || []).some((e) => e.ate === 'rodada')) { h.efeitos = h.efeitos.filter((e) => e.ate !== 'rodada'); enviarAplicar(h, 'efeitos', h.efeitos); } }); mesa.advs.forEach((a) => { a.agiu = false; a.penDado = 0; }); } // Defender e Pancada de Escudo duram só a rodada
+function limparAgiu() { Object.values(mesa.herois).forEach((h) => { h.agiu = false; h.bloqExtra = 0; h.esquivouRodada = false; if ((h.efeitos || []).some((e) => e.ate === 'rodada')) { h.efeitos = h.efeitos.filter((e) => e.ate !== 'rodada'); enviarAplicar(h, 'efeitos', h.efeitos); } }); mesa.advs.forEach((a) => { a.agiu = false; a.penDado = 0; }); } // Defender e Pancada de Escudo duram só a rodada
 function proximaFase() {
   const c = mesa.combate;
   if (c.fase === 'saraivada') { c.fase = 'posicao'; c.rodada = 1; } else if (c.fase === 'posicao') c.fase = 'engajamento'; else if (c.fase === 'engajamento') c.fase = 'resolucao'; else { c.fase = 'posicao'; c.rodada++; limparAgiu(); }
@@ -389,45 +390,108 @@ function rolarAtaque() {
   salvar(); render(); if (gasta) redesenharToken();
 }
 function efeitosHTML(a) {
-  const c = ultimoAtaque, esp = (c.prof.especial || []).map((n) => DE_ADVERSARIO[n]).filter(Boolean), D = DANOS_ESPECIAIS;
+  const c = ultimoAtaque, hAlvo = mesa.herois[c.alvoId] || {}, esp = (c.prof.especial || []).map((n) => DE_ADVERSARIO[n]).filter(Boolean), D = DANOS_ESPECIAIS;
   const opc = (k, id, txt) => `<label class="cond-lbl"><input type="checkbox" id="${id}"> <b>${D[k].nome}</b> (${D[k].custo}; ${DURA_ROTULO[D[k].ate]}): ${txt}</label>`;
   return `<div class="efeitos" id="ef-form"><h4>Escolha os danos especiais</h4><p>Perda de Resistência base: <b>${c.prof.dano}</b>. Ícones de sucesso disponíveis: <b>${c.icones}</b>. Nada é aplicado até você confirmar.</p>
     <label class="campo"><b>${D.pesado.nome}</b> (${D.pesado.custo}): soma ${a.nivel} (o Nível do adversário) por ícone<input type="number" id="ef-pesado" min="0" max="${c.icones}" value="0"></label>
     ${esp.includes('perfurar') ? opc('perfurar', 'ef-perfurar', 'sobe o Dado de Façanha em +2 para um Golpe Perfurante') : ''}
     ${esp.includes('quebrar') ? opc('quebrar', 'ef-quebrar', 'o escudo do herói fica inutilizado') : ''}
     ${esp.includes('agarrar') ? opc('agarrar', 'ef-agarrar', 'o herói fica agarrado') : ''}
+    ${!hAlvo.esquivouRodada ? (jogadorDe(hAlvo) ? '<p class="nota">O jogador será perguntado se quer esquivar a favor (uma vez por rodada).</p>' : '<label class="cond-lbl"><input type="checkbox" id="ef-esquiva"> O herói esquiva a favor (uma vez por rodada): a perda cai pela metade, arredondando para cima</label>') : '<p class="nota">Este herói já esquivou a favor nesta rodada.</p>'}
     <p class="nota">${c.perfBase ? 'O Dado de Façanha já garante um Golpe Perfurante.' : 'Sem Golpe Perfurante pelo Dado de Façanha.'}</p>
     <p class="atq-previa" id="ef-previa" role="status"></p><button type="button" data-efx="aplicar">Confirmar e aplicar ao herói</button></div>`;
 }
 // O que cada escolha provoca, calculado sem mudar nada (a prévia antes de confirmar)
+const comEsquiva = (e, esq) => { const perda = esq ? Math.ceil(e.perdaBase / 2) : e.perdaBase; return { ...e, esq, perda, depois: clamp(e.h.res - perda, 0, e.d.resMax) }; };
 function lerEscolhas() {
   const c = ultimoAtaque, a = mesa.advs.find((x) => x.id === c.advId), h = mesa.herois[c.alvoId]; if (!a || !h) return null; const d = derivar(h.ficha);
   const pes = clamp(Math.round(num($('#ef-pesado')?.value)), 0, c.icones), perfurar = !!$('#ef-perfurar')?.checked, quebrar = !!$('#ef-quebrar')?.checked, agarrar = !!$('#ef-agarrar')?.checked;
-  const usados = pes + (perfurar ? 1 : 0) + (quebrar ? 1 : 0) + (agarrar ? 1 : 0), perda = c.prof.dano + pes * a.nivel, perf = c.perfBase || (perfurar && c.fac + 2 >= 10);
-  return { c, a, h, d, pes, perfurar, quebrar, agarrar, usados, perda, perf, depois: clamp(h.res - perda, 0, d.resMax) };
+  const usados = pes + (perfurar ? 1 : 0) + (quebrar ? 1 : 0) + (agarrar ? 1 : 0), perdaBase = c.prof.dano + pes * a.nivel, perf = c.perfBase || (perfurar && c.fac + 2 >= 10);
+  return comEsquiva({ c, a, h, d, pes, perfurar, quebrar, agarrar, usados, perdaBase, perf }, !!$('#ef-esquiva')?.checked);
 }
 function previaEfeitos() {
   const el = $('#ef-previa'); if (!el) return; const e = lerEscolhas(); if (!e) return;
   const fica = [e.quebrar && DANOS_ESPECIAIS.quebrar.nome, e.agarrar && DANOS_ESPECIAIS.agarrar.nome].filter(Boolean);
-  el.innerHTML = `Ícones usados: <b>${e.usados}/${e.c.icones}</b>${e.usados > e.c.icones ? ' <span class="erro-txt">(passou do disponível)</span>' : ''}. Previsto: ${esc(e.h.nome)} perde <b>${e.perda}</b> de Resistência (${e.h.res} → ${e.depois})${e.perf ? '; <b>Golpe Perfurante</b>: depois você rola a Proteção' : ''}${fica.length ? `. Ficam ativos e o jogador é avisado: <b>${fica.join(', ')}</b>` : ''}.`;
+  el.innerHTML = `Ícones usados: <b>${e.usados}/${e.c.icones}</b>${e.usados > e.c.icones ? ' <span class="erro-txt">(passou do disponível)</span>' : ''}. Previsto: ${esc(e.h.nome)} perde <b>${e.perda}</b> de Resistência${e.esq ? ` (${e.perdaBase} pela metade, arredondando para cima)` : ''} (${e.h.res} → ${e.depois})${e.perf ? '; <b>Golpe Perfurante</b>: ele joga a Proteção' : ''}${fica.length ? `. Ficam ativos e o jogador é avisado: <b>${fica.join(', ')}</b>` : ''}.`;
 }
+// Esquivar a favor (livro, p. 98–99): uma vez por rodada o herói reduz a perda pela metade (para cima). Quem decide é o jogador do herói; só então o dano é aplicado.
+const pendEsq = new Map(); // rid -> escolhas já lidas (para aplicar depois da resposta)
 function aplicarEfeitos() {
-  const e = lerEscolhas(); if (!e) return; const { c, a, h, d, pes, quebrar, agarrar, perda, perf } = e;
+  const e = lerEscolhas(); if (!e) return; const { c, h } = e;
   if (e.usados > c.icones) return aviso(`Você marcou ${e.usados} efeitos, mas só há ${c.icones} ícone(s).`);
-  const antes = h.res; h.res = e.depois; enviarAplicar(h, 'res', h.res);
-  if (quebrar) addEfeito(h, 'quebrar'); if (agarrar) addEfeito(h, 'agarrar');
-  registrar(`${h.nome} perde ${perda} de Resistência (${antes} → ${h.res})${pes ? `, com ${pes} Golpe(s) Pesado(s)` : ''}${quebrar ? '; o escudo foi quebrado' : ''}${agarrar ? '; foi agarrado' : ''}.`);
-  ultimoAtaque.perf = perf; ultimoAtaque.aplicado = true; salvar(); render();
-  $('#tk-efeito').innerHTML = `<div class="efeitos"><p class="ok-txt">Aplicado: ${esc(h.nome)} perde <b>${perda}</b> de Resistência (agora ${h.res}/${d.resMax}).${quebrar ? ' O escudo foi quebrado.' : ''}${agarrar ? ' Foi agarrado.' : ''}${quebrar || agarrar ? ' O jogador vê o aviso em "Efeitos ativos"; tire-o no cartão do herói quando acabar.' : ''}</p>
-    ${perf ? `<h4>Golpe Perfurante: Proteção de ${esc(h.nome)}</h4><p>Proteção ${d.protDados}d${d.protAjuste ? ' ' + sinal(d.protAjuste) : ''} contra Ferimento ${c.prof.ferimento}.</p><label class="cond-lbl"><input type="checkbox" id="pr-desf"> Proteção Desfavorecida (habilidade do adversário)</label><button type="button" data-efx="protecao">Rolar Proteção</button>` : '<p class="nota">Sem Golpe Perfurante.</p>'}</div>`;
+  const para = jogadorDe(h);
+  if (para && !h.esquivouRodada && c.esquiva == null) {
+    const rid = 'e' + Math.random().toString(36).slice(2, 8); pendEsq.set(rid, e);
+    Rede.enviar('esquiva-pedir', { rid, heroi: h.nome, adv: e.a.nome, perda: e.perdaBase, metade: Math.ceil(e.perdaBase / 2) }, para);
+    $('#ef-previa').innerHTML = `<span class="atq-pulso" aria-hidden="true"></span> Aguardando ${esc(h.nome)} decidir se esquiva a favor (perda ${e.perdaBase}, ou ${Math.ceil(e.perdaBase / 2)} se esquivar)…`;
+    $('[data-efx=aplicar]').insertAdjacentHTML('afterend', ' <button type="button" class="sec" data-efx="aplicar-sem-esquiva">Aplicar sem esperar</button>'); $('[data-efx=aplicar]').disabled = true; return;
+  }
+  concluirAplicacao(e);
 }
+function concluirAplicacao(e) {
+  const { c, a, h, d, pes, quebrar, agarrar, perda, perf, esq } = e;
+  ultimoAtaque.exaustoAntes = !!h.exausto; // a Exaustão causada por este ataque só vale depois da Proteção (livro, p. 99)
+  const antes = h.res; h.res = e.depois; enviarAplicar(h, 'res', h.res);
+  if (esq) { h.esquivouRodada = true; addEfeito(h, 'esquiva'); }
+  if (quebrar) addEfeito(h, 'quebrar'); if (agarrar) addEfeito(h, 'agarrar');
+  registrar(`${h.nome} perde ${perda} de Resistência (${antes} → ${h.res})${esq ? `, esquivando a favor (${e.perdaBase} pela metade)` : ''}${pes ? `, com ${pes} Golpe(s) Pesado(s)` : ''}${quebrar ? '; o escudo foi quebrado' : ''}${agarrar ? '; foi agarrado' : ''}.`);
+  ultimoAtaque.perf = perf; ultimoAtaque.aplicado = true; salvar(); render();
+  $('#tk-efeito').innerHTML = `<div class="efeitos"><p class="ok-txt">Aplicado: ${esc(h.nome)} perde <b>${perda}</b> de Resistência${esq ? ' (esquivou a favor)' : ''} (agora ${h.res}/${d.resMax}).${esq ? ' A próxima ação principal dele é recuperar a posição.' : ''}${quebrar ? ' O escudo foi quebrado.' : ''}${agarrar ? ' Foi agarrado.' : ''}${quebrar || agarrar || esq ? ' O jogador vê o aviso em "Efeitos ativos"; tire-o no cartão do herói quando acabar.' : ''}</p>
+    ${perf ? protecaoPainelHTML(h, d, c) : '<p class="nota">Sem Golpe Perfurante.</p>'}</div>`;
+}
+RedeUI.on('esquiva-resposta', (env) => {
+  const d = env.d || {}, e = pendEsq.get(d.rid); if (!e || !ultimoAtaque || ultimoAtaque.alvoId !== e.h.id) return; pendEsq.delete(d.rid);
+  ultimoAtaque.esquiva = !!d.esquiva; concluirAplicacao(comEsquiva(e, !!d.esquiva));
+});
+
+// ---------- Golpe Perfurante contra um herói (livro, p. 99 e 101) ----------
+// Quem é atingido joga a Proteção: o jogador, com a ficha dele. O Historiador só rola em nome do jogador se ele não estiver conectado.
+const pendProt = new Map(); // rid -> heroiId
+const jogadorDe = (h) => { if (!redeOn()) return null; const e = [...Rede.presentes.entries()].find(([, p]) => p.papel === 'jogador' && p.nome === h.nome); return e ? e[0] : null; };
+function protecaoPainelHTML(h, d, c) {
+  const on = !!jogadorDe(h);
+  return `<h4>Golpe Perfurante: Proteção de ${esc(h.nome)}</h4><p>Quem é atingido joga a própria Proteção: um Dado de Façanha mais ${d.protDados} Dado${d.protDados === 1 ? '' : 's'} de Sucesso da armadura, contra o Ferimento ${c.prof.ferimento} da arma.${c.exaustoAntes ? ' Ele já estava Exausto: a Exaustão vale na jogada.' : ' Se o ataque o deixou Exausto, a Exaustão só vale depois desta jogada.'}</p>
+    <label class="cond-lbl"><input type="checkbox" id="pr-desf"> Proteção Desfavorecida (habilidade do adversário, como Força Horrível)</label>
+    ${on ? '<button type="button" data-efx="protecao-pedir">Pedir a Proteção ao jogador</button> <button type="button" class="sec" data-efx="protecao">Rolar pelo jogador (ele não pode agora)</button>' : '<p class="nota">O jogador não está conectado à sala.</p><button type="button" data-efx="protecao">Rolar a Proteção em nome do jogador</button>'}`;
+}
+function pedirProtecao() {
+  const c = ultimoAtaque, h = mesa.herois[c?.alvoId], para = h && jogadorDe(h); if (!h) return; if (!para) return rolarProtecao();
+  const rid = 'p' + Math.random().toString(36).slice(2, 8); pendProt.set(rid, h.id);
+  Rede.enviar('protecao-pedir', { rid, heroi: h.nome, adv: mesa.advs.find((x) => x.id === c.advId)?.nome || 'O adversário', fer: c.prof.ferimento, desf: !!$('#pr-desf')?.checked, exaustoAntes: !!c.exaustoAntes, jaFerido: !!h.ferido }, para);
+  registrar(`${h.nome} deve jogar a Proteção (Ferimento ${c.prof.ferimento}).`); salvar();
+  $('#tk-res2').innerHTML = `<p class="atq-previa" role="status"><span class="atq-pulso" aria-hidden="true"></span> Aguardando ${esc(h.nome)} jogar a Proteção…</p>`;
+}
+function heroiMorrendo(h, motivo) {
+  h.ferido = true; h.res = 0; enviarAplicar(h, 'res', 0); enviarAplicar(h, 'ferido', true);
+  addEfeito(h, 'morrendo', { nome: 'Morrendo', texto: 'inconsciente, com Resistência 0: precisa de um sucesso em CURA em cerca de 1 hora, ou morre (livro, p. 101).', ate: 'manual', sigla: 'M' });
+  registrar(`${h.nome} está Morrendo (${motivo}).`);
+}
+function aplicarGravidade(h, fac) { // tabela Gravidade do Ferimento (livro, p. 101): Runa = Moderado, 1 a 10 = Grave (dias), Olho = Crítico
+  if (fac === 12) return heroiMorrendo(h, 'Ferimento Crítico');
+  if (fac === 11) { addEfeito(h, 'moderado', { nome: 'Ferimento Moderado', texto: 'nenhum dano duradouro: no final do combate o Historiador remove a marca Ferido (a recuperação leva horas).', ate: 'manual', sigla: 'F' }); return registrar(`${h.nome}: Ferimento Moderado.`); }
+  h.feridaDias = fac; addEfeito(h, 'grave', { nome: `Ferimento Grave (${fac} dia${fac > 1 ? 's' : ''})`, texto: `leva ${fac} dia${fac > 1 ? 's' : ''} para se recuperar; anote no espaço Ferimento da ficha.`, ate: 'manual', sigla: 'F' }); registrar(`${h.nome}: Ferimento Grave, ${fac} dia${fac > 1 ? 's' : ''} para se recuperar.`);
+}
+// Falhou na Proteção: o 1º Ferimento marca Ferido e pede a Gravidade; o 2º deixa o herói Morrendo e dispensa a Gravidade (livro, p. 101)
+function sofrerFerimento(h, fac) {
+  if (h.ferido) { heroiMorrendo(h, 'segundo Ferimento'); return 'morrendo'; }
+  h.ferido = true; enviarAplicar(h, 'ferido', true); registrar(`${h.nome} sofre um Ferimento.`);
+  if (fac != null) aplicarGravidade(h, fac); return 'ferido';
+}
+RedeUI.on('protecao-resultado', (env) => {
+  const d = env.d || {}, h = mesa.herois[pendProt.get(d.rid)]; if (!h) return; pendProt.delete(d.rid);
+  const txt = `Proteção de ${h.nome} (jogada por ele): ${d.runa ? 'Runa, protegido' : `${d.total} contra ${d.na}`}: ${d.ok ? 'resiste ao Golpe Perfurante' : 'falhou'}.`; registrar(txt);
+  let extra = ''; if (!d.ok) { const r = sofrerFerimento(h, null); extra = r === 'morrendo' ? ` É o segundo Ferimento: ${esc(h.nome)} está Morrendo.` : ` ${esc(h.nome)} está Ferido e vai jogar a Gravidade do Ferimento.`; }
+  salvar(); render(); const el = $('#tk-res2'); if (el) el.innerHTML = `<p class="${d.ok ? 'ok-txt' : 'erro-txt'}">${esc(txt)}${extra}</p>${!d.ok && !h.efeitos?.some((e) => e.id === 'grave' || e.id === 'moderado' || e.id === 'morrendo') ? `<button type="button" class="sec" data-efx="gravidade-gm">Rolar a Gravidade pelo jogador</button>` : ''}`; aviso(txt);
+});
+RedeUI.on('ferimento-gravidade', (env) => { const d = env.d || {}, h = Object.values(mesa.herois).find((x) => x.nome === d.heroi); if (!h || !(d.fac >= 1 && d.fac <= 12)) return; aplicarGravidade(h, d.fac); salvar(); render(); aviso(`${h.nome} jogou a Gravidade do Ferimento.`); });
 function rolarProtecao() {
   const c = ultimoAtaque, h = mesa.herois[c?.alvoId]; if (!h) return; const d = derivar(h.ficha);
-  const modo = $('#pr-desf')?.checked ? 'd' : (d.tem('duro') && !h.arrasado ? 'f' : 'n'), r = lancar(d.protDados, modo, false), total = (r.olho ? 0 : r.fac) + r.soma + d.protAjuste, ok = r.runa || total >= c.prof.ferimento;
-  const chips = []; if (modo === 'f') chips.push('Favorecida (Duro como Pedra)'); if (modo === 'd') chips.push('Desfavorecida'); if (d.protAjuste) chips.push(`Ajustado +${d.protAjuste}`);
-  mostrarGM({ nome: `Proteção de ${h.nome}`, grau: ok ? 'Protegido' : 'Ferido!', ok, na: c.prof.ferimento, total, bonus: d.protAjuste, f: r.f, fac: r.fac, modo, suc: r.suc, exausto: false, arrasado: false, runa: r.runa, olho: r.olho, icones: r.icones, chips }, '#tk-res2');
-  registrar(`Proteção de ${h.nome}: ${ok ? 'resiste ao Golpe Perfurante' : 'falha e sofre um Ferimento'}.`);
-  if (!ok) $('#tk-res2').insertAdjacentHTML('beforeend', `<div class="efeitos"><p>${h.ferido ? `${esc(h.nome)} já estava Ferido: role a gravidade do ferimento (Dado de Façanha, veja o livro).` : `${esc(h.nome)} fica <b>Ferido</b>.`}</p><button type="button" data-efx="ferir">${h.ferido ? 'Registrar novo Ferimento' : 'Marcar como Ferido'}</button></div>`);
+  const ex = c.exaustoAntes != null ? c.exaustoAntes : !!h.exausto, desf = !!$('#pr-desf')?.checked, duro = d.tem('duro') && !h.arrasado, modo = desf && duro ? 'n' : desf ? 'd' : duro ? 'f' : 'n', r = lancar(d.protDados, modo, false); r.soma = r.suc.reduce((s, v) => s + (ex && v <= 3 ? 0 : v), 0);
+  const total = (r.olho ? 0 : r.fac) + r.soma + d.protAjuste, ok = r.runa || total >= c.prof.ferimento;
+  const chips = []; if (duro) chips.push('Duro como Pedra (Favorecida)'); if (desf) chips.push('Desfavorecida'); if (ex) chips.push('Exausto: dados 1 a 3 valem 0'); if (d.protAjuste) chips.push(`Ajustado +${d.protAjuste}`);
+  mostrarGM({ nome: `Proteção de ${h.nome}`, grau: ok ? 'Protegido' : 'Ferido!', ok, na: c.prof.ferimento, total, bonus: d.protAjuste, f: r.f, fac: r.fac, modo, suc: r.suc, exausto: ex, arrasado: false, runa: r.runa, olho: r.olho, icones: r.icones, chips }, '#tk-res2');
+  registrar(`Proteção de ${h.nome} (rolada pelo Historiador): ${ok ? 'resiste ao Golpe Perfurante' : 'falha e sofre um Ferimento'}.`);
+  if (!ok) $('#tk-res2').insertAdjacentHTML('beforeend', `<div class="efeitos"><p>${h.ferido ? `${esc(h.nome)} já estava Ferido: o segundo Ferimento o deixa <b>Morrendo</b> (Resistência 0), sem teste de Gravidade.` : `${esc(h.nome)} fica <b>Ferido</b> e o Historiador joga a Gravidade do Ferimento por ele.`}</p><button type="button" data-efx="ferir">${h.ferido ? 'Registrar: Morrendo' : 'Registrar o Ferimento e rolar a Gravidade'}</button></div>`);
   salvar();
 }
 // Aplica um golpe a um adversário: perde Resistência; num Golpe Perfurante ele faz a Proteção
@@ -547,8 +611,8 @@ document.addEventListener('click', (e) => {
   const dr = t.closest('[data-dano-rapido]'); if (dr) { const [tp, id] = dr.dataset.danoRapido.split(':'), en = entidade(tp, id), v = Math.max(0, num($('#dano-rapido').value)); if (v) definir(tp, id, 'res', en.res - v); return; }
   const cr = t.closest('[data-cura-rapida]'); if (cr) { const [tp, id] = cr.dataset.curaRapida.split(':'), en = entidade(tp, id), v = Math.max(0, num($('#dano-rapido').value)); if (v) definir(tp, id, 'res', en.res + v); return; }
   const efx = t.closest('[data-efx]');
-  if (efx) { const k = efx.dataset.efx; if (k === 'atacar') rolarAtaque(); else if (k === 'aplicar') aplicarEfeitos(); else if (k === 'protecao') rolarProtecao(); else if (k === 'sofrer') sofrerAtaque(); else if (k === 'salvar-custom') salvarCustom();
-    else if (k === 'ferir') { const h = mesa.herois[ultimoAtaque?.alvoId]; if (h) { h.ferido = true; registrar(`${h.nome} sofre um Ferimento.`); enviarAplicar(h, 'ferido', true); salvar(); render(); efx.disabled = true; efx.textContent = 'Ferimento registrado'; } } return; }
+  if (efx) { const k = efx.dataset.efx; if (k === 'atacar') rolarAtaque(); else if (k === 'aplicar') aplicarEfeitos(); else if (k === 'protecao') rolarProtecao(); else if (k === 'protecao-pedir') pedirProtecao(); else if (k === 'aplicar-sem-esquiva') { ultimoAtaque.esquiva = false; const e = lerEscolhas(); if (e) concluirAplicacao(e); } else if (k === 'gravidade-gm') { const h = mesa.herois[ultimoAtaque?.alvoId]; if (h) { aplicarGravidade(h, lancar(0, 'n', false).fac); salvar(); render(); efx.disabled = true; } } else if (k === 'sofrer') sofrerAtaque(); else if (k === 'salvar-custom') salvarCustom();
+    else if (k === 'ferir') { const h = mesa.herois[ultimoAtaque?.alvoId]; if (h) { sofrerFerimento(h, lancar(0, 'n', false).fac); salvar(); render(); efx.disabled = true; efx.textContent = 'Ferimento registrado'; } } return; }
   const ac = t.closest('[data-acao]');
   if (ac) { const k = ac.dataset.acao;
     if (k === 'importar-fichas') { $('#arq-fichas').value = ''; $('#arq-fichas').click(); }

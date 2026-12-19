@@ -9,7 +9,7 @@
   const BASE = 'assets/oua/dados/';
   const CORES = { branco: { corpo: '#ECE5D6', tinta: '#C9434A' }, preto: { corpo: '#151515', tinta: '#AB4547' }, gondor: { corpo: '#14354B', tinta: '#C3CED2' } };
   const NOMES = { branco: 'Marfim', preto: 'Obsidiana', gondor: 'Gondor' };
-  const MINIATURA = { branco: 'feat-die-roller.webp', preto: 'feat-die-roller-black.png', gondor: 'feat-die-roller-gondor.png' };
+  const MINIATURA = { branco: 'feat-die-roller.webp', preto: 'feat-die-roller-black.webp', gondor: 'feat-die-roller-gondor.webp' };
   const CHAVE_TEMA = 'um-anel-dados-tema', CHAVE_ANIM = 'um-anel-dados-anim';
   const FOV = 30, TILT = 12, CEL = 256, GRADE = 4, OPAC_APAGADO = 0.45, SOL = [-3, 9, 5];
   const ler = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
@@ -21,7 +21,7 @@
 
   // ---------- máscaras e texturas ----------
   const mascaras = new Map(); let carga = null;
-  const arquivoMascara = (tipo, r) => (tipo === 'facanha' ? `feat-die-mask-${r <= 10 ? r : r === 11 ? 'G' : 'Eye'}.png` : `success-die-mask-${r}.png`);
+  const arquivoMascara = (tipo, r) => (tipo === 'facanha' ? `feat-die-mask-${r <= 10 ? r : r === 11 ? 'G' : 'Eye'}.webp` : `success-die-mask-${r}.webp`);
   const todasMascaras = () => [...Array.from({ length: 12 }, (_, i) => arquivoMascara('facanha', i + 1)), ...Array.from({ length: 6 }, (_, i) => arquivoMascara('sucesso', i + 1))];
   function carregarMascaras() {
     if (carga) return carga;
@@ -248,7 +248,7 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
     return el;
   }
   // pré-carrega as máscaras quando o navegador estiver ocioso, para a primeira rolagem não esperar
-  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { if (suportado()) carregarMascaras().catch(() => {}); });
+  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => carregarMascaras().catch(() => {})); // só imagens: o contexto WebGL é criado na primeira rolagem, nunca ao abrir a página
   window.Dados3D = {
     suportado, jogar, limpar, controles, definirTema, definirAnimar, carregarMascaras,
     get tema() { return cfg.tema; }, get animar() { return cfg.animar; },

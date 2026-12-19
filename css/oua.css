@@ -11,26 +11,27 @@
   --titulo:'NewBaskervilleSemibold','NewBaskerville',Georgia,serif;
   --corpo:'NewBaskerville','Times New Roman',serif;
   --ui:'FuturaStandIn','Jost','Helvetica Neue',Arial,sans-serif;
-  --tabela:'NiveauGrotesk','Helvetica Neue',Arial,sans-serif;
   --textura-papel:url(../assets/oua/img/tor-page-background.webp);
   --filete:1px solid var(--borda-tor);--duplo:2px solid var(--borda-tor);
   --pagina-fundo:url(../assets/oua/img/product-background-gradient-the-one-ring-light.webp);
-  --papel-topo:url(../assets/oua/img/body-top-bg-no-banner-rev.png);
-  --diamante:url(../assets/oua/img/diamond-frame.png);
+  --papel-topo:url(../assets/oua/img/body-top-bg-no-banner-rev.webp);
+  --diamante:url(../assets/oua/img/diamond-frame.webp);
 }
 :root[data-theme="dark"]{
   --papel:#292626;--tinta:#e2675f;--borda-tor:#a65148;--texto:#f2ece4;--linha:#4d4640;--fundo:#192023;
   --barra:#141213;--barra-t:#d0baa1;--campo:rgba(0,0,0,.28);--ok:#8cc58a;--veu:rgba(0,0,0,.82);
   --pagina-fundo:url(../assets/oua/img/product-background-gradient-the-one-ring.webp);
-  --diamante:url(../assets/oua/img/diamond-frame-thicker.png);
+  --diamante:url(../assets/oua/img/diamond-frame-thicker.webp);
 }
 
 /* ---------- página ---------- */
-html{background:var(--fundo) var(--pagina-fundo) center top/cover no-repeat fixed;min-height:100%}
-:root[data-theme="dark"]{background-image:url(../assets/oua/img/product-background-image-the-one-ring.webp),var(--pagina-fundo);background-size:100% auto,cover;background-position:center top,center;background-repeat:no-repeat,no-repeat;background-attachment:scroll,fixed}
+html{background:var(--fundo) var(--pagina-fundo) center top/960px auto repeat;min-height:100%} /* textura em ladrilho: barata de pintar, sem fixed nem blend */
+:root[data-theme="dark"]{background-image:url(../assets/oua/img/product-background-image-the-one-ring.webp),var(--pagina-fundo);background-size:100% auto,960px auto;background-position:center top,center top;background-repeat:no-repeat,repeat}
 body{font-family:var(--corpo);background:transparent;line-height:1.45;min-height:100vh}
-@media (max-width:700px){html,:root[data-theme="dark"]{background-attachment:scroll}}
 
+
+.ficha>*,.hub>*{min-width:0}
+body{overflow-x:clip}
 /* ---------- cabeçalho ---------- */
 .barra{background:var(--barra);border-bottom:1px solid var(--borda-tor);min-height:3.4rem}
 .barra strong,.barra .marca{font-family:var(--fonte-aniron);font-weight:400;font-size:1.15rem;letter-spacing:.05em;text-transform:uppercase;color:#f9f8f6}
@@ -43,11 +44,14 @@ body{font-family:var(--corpo);background:transparent;line-height:1.45;min-height
 /* ---------- tipografia ---------- */
 h2{font-family:var(--fonte-aniron);font-weight:400;font-size:1.4rem;letter-spacing:.05em;text-transform:uppercase;color:var(--tinta)}
 h3{font-family:var(--titulo);font-weight:600;letter-spacing:.03em;color:var(--tinta)}
+.ficha h3{font-family:var(--fonte-aniron);font-weight:400;text-transform:uppercase;letter-spacing:.05em;font-size:1.02rem;min-width:0;overflow-wrap:anywhere}
+.lateral h3{font-size:.8rem;letter-spacing:.03em;line-height:1.15}
+.ficha .card-adv h3,.ficha .bib-item h3,.ficha .cena-fila h3,.ficha .atq-card h3,.ficha dialog h3,.ficha .res-card h3{font-family:var(--titulo);font-weight:600;text-transform:none;letter-spacing:.03em;font-size:1.05rem}
 .nome{font-family:var(--ui);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
 .nome input{font:400 1.9rem var(--fonte-aniron);letter-spacing:.05em;color:var(--texto);border:1px solid var(--borda-tor);background:var(--campo)}
 .campo{font-family:var(--ui);font-weight:600;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--borda-tor)}
 :root[data-theme="dark"] .campo{color:var(--linha);filter:none;color:#d0baa1}
-.campo input,.campo select,.campo textarea{font-family:var(--corpo);font-weight:400;font-size:1rem;letter-spacing:0;text-transform:none;color:var(--texto)}
+.campo output,.campo .saida,.campo input,.campo select,.campo textarea{font-family:var(--corpo);font-weight:400;font-size:1rem;letter-spacing:0;text-transform:none;color:var(--texto)}
 .cab{font-family:var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--borda-tor)}
 .pericias li{font-family:var(--corpo);font-size:.98rem;font-weight:400}
 .losango{font-family:var(--ui);font-weight:600;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texto)}
@@ -55,19 +59,24 @@ h3{font-family:var(--titulo);font-weight:600;letter-spacing:.03em;color:var(--ti
 .nota{font-family:var(--corpo)}
 .nota{opacity:.85}
 
+/* avisos que pedem uma decisão (esquivar, Proteção, ataque) ficam sempre acima do painel de Rolagem */
+.ataque-fila{z-index:40}
+
 /* ---------- botões ---------- */
 button,.btn,input[type=file]::file-selector-button{font-family:var(--ui)}
 .barra button,.btn,.hub-acoes>*,.hub-acoes button,.card-botoes button,.dlg-botoes button,.grande,.s-botoes button,.s-linha button,#r-rolar,#sortear,.atacar,.atacar-sar,#prot,#abrir-chamado,#proximo,#abrir-exp,#exp-ok,#exp-zerar,#exp-cancelar{font-family:var(--ui);font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.78rem;line-height:1.2}
-.btn,.hub-acoes>*,.hub-acoes button,.card-botoes button,.dlg-botoes button,.grande,.s-botoes button,#r-rolar,#sortear,#proximo,#abrir-exp,#exp-ok,#abrir-chamado{background:var(--borda-tor);color:#fefdf5;border:1px solid var(--borda-tor)}
+.btn,.hub-acoes>*,.hub-acoes button,.card-botoes button,.dlg-botoes button,.grande,.s-botoes button,#r-rolar,#sortear,#proximo,#abrir-exp,#exp-ok,#abrir-chamado{background:var(--tinta);color:#fefdf5;border:1px solid var(--tinta)}
 :root[data-theme="dark"] .btn,:root[data-theme="dark"] .hub-acoes button,:root[data-theme="dark"] .card-botoes button,:root[data-theme="dark"] .dlg-botoes button,:root[data-theme="dark"] .grande,:root[data-theme="dark"] #r-rolar,:root[data-theme="dark"] #sortear{background:#b9564c;border-color:#b9564c;color:#fefdf5}
 @media (hover:hover){.btn:hover,.hub-acoes button:hover,.card-botoes button:hover,.dlg-botoes button:hover,.grande:hover,#r-rolar:hover,#sortear:hover{filter:brightness(1.1)}}
 .hub-acoes>*{font-family:var(--ui);font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.78rem}
 .hub-acoes>.ghost,.hub-acoes>a,.hub-acoes>.btn.sec{background:transparent;color:var(--tinta);border:1px solid var(--tinta)}
+/* botões pequenos dos cartões */
+.card-botoes button{font-size:.64rem;letter-spacing:.04em;padding-left:.45rem;padding-right:.45rem}
 #r-rolar{min-height:2.6rem;font-size:.9rem;letter-spacing:.1em}
 
 /* ---------- papel texturizado ---------- */
 .ficha,.hub,.vista,.pagina-cenas,.rolagem,.rede-feed,dialog,.cena-fila,.card-ficha,.card-heroi,.card-adv,.atq-card,.cena-atq,.bib-item,.musica-mini,.visor-ferr,.visor-zoom,.pal-item,.cartao{
-  background-color:var(--papel);background-image:var(--textura-papel);background-size:cover;background-position:center;background-blend-mode:multiply}
+  background-color:var(--papel);background-image:var(--textura-papel);background-size:cover;background-position:center}
 :root[data-theme="dark"] .ficha,:root[data-theme="dark"] .hub,:root[data-theme="dark"] .rolagem,:root[data-theme="dark"] .rede-feed,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .cena-fila,:root[data-theme="dark"] .card-ficha,:root[data-theme="dark"] .card-heroi,:root[data-theme="dark"] .card-adv,:root[data-theme="dark"] .atq-card,:root[data-theme="dark"] .cena-atq,:root[data-theme="dark"] .bib-item,:root[data-theme="dark"] .musica-mini,:root[data-theme="dark"] .visor-ferr,:root[data-theme="dark"] .visor-zoom,:root[data-theme="dark"] .pal-item,:root[data-theme="dark"] .cartao{background-image:none}
 
 /* ---------- molduras da página (ficha, hub e diálogos) ---------- */
@@ -76,8 +85,8 @@ button,.btn,input[type=file]::file-selector-button{font-family:var(--ui)}
 .ficha,.hub,.pagina-cenas{width:calc(100% - 2.2rem)}
 .vista{margin-top:0}
 .ficha::before,.ficha::after,.hub::before,.hub::after,.vista::before,.vista::after,.pagina-cenas::before,.pagina-cenas::after{content:"";position:absolute;top:calc(-17px - 15px);width:50px;height:40px;background:no-repeat 0 0/40px auto;pointer-events:none;z-index:1}
-.ficha::before,.hub::before,.vista::before,.pagina-cenas::before{left:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-all-red.png)}
-.ficha::after,.hub::after,.vista::after,.pagina-cenas::after{right:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-rev-all-red.png)}
+.ficha::before,.hub::before,.vista::before,.pagina-cenas::before{left:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-all-red.webp)}
+.ficha::after,.hub::after,.vista::after,.pagina-cenas::after{right:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-rev-all-red.webp)}
 :root[data-theme="dark"] .ficha,:root[data-theme="dark"] .hub,:root[data-theme="dark"] .vista,:root[data-theme="dark"] .pagina-cenas{background-image:none}
 /* dentro da Mesa a moldura é só a de fora */
 .vista .ficha,.vista .pagina-cenas,.vista .hub{border:0;border-image:none;background:none;margin:0;width:auto;max-width:none}
@@ -95,7 +104,7 @@ dialog::backdrop{background:var(--veu)}
 
 /* ---------- filetes: mantêm os duplos finos da ficha original (PDF); só as linhas das perícias usam a imagem do livro ---------- */
 .col:first-child{background:none;padding-left:0}
-.pericias li{border-bottom:0;background:url(../assets/oua/img/table-row-border.png) bottom left/100% 3px no-repeat;padding:.22rem 0 .3rem}
+.pericias li{border-bottom:1px solid color-mix(in srgb,var(--borda-tor) 38%,transparent);padding:.22rem 0 .3rem}
 :root[data-theme="dark"] .topo,:root[data-theme="dark"] .equip,:root[data-theme="dark"] .col,:root[data-theme="dark"] .lateral{filter:none}
 
 
@@ -108,6 +117,21 @@ dialog::backdrop{background:var(--veu)}
 .col:first-child{border-left:0}
 @media (max-width:760px){.col,.lateral{border-left:0;border-top:var(--duplo-fino)}.col:first-child{border-top:0}}
 
+@media (max-width:600px){
+  .ficha,.hub,.vista,.pagina-cenas{border-width:9px;border-image-width:18px}
+  .ficha,.hub,.pagina-cenas{width:calc(100% - 1rem)}
+  .ficha::before,.ficha::after,.hub::before,.hub::after,.vista::before,.vista::after,.pagina-cenas::before,.pagina-cenas::after{top:-30px;width:34px;height:28px;background-size:28px auto}
+  .ficha::before,.hub::before,.vista::before,.pagina-cenas::before{left:-8px}
+  .ficha::after,.hub::after,.vista::after,.pagina-cenas::after{right:-8px}
+  .nome input{font-size:1.45rem}
+  .ficha h3{font-size:.86rem;letter-spacing:.02em;min-width:0;overflow-wrap:anywhere}
+}
+@media (max-width:480px){
+  .barra .abas button,.abas button{font-size:.6rem;letter-spacing:.015em;padding-left:.2rem;padding-right:.2rem}
+  input[placeholder^="Buscar"]{width:100%;max-width:none}
+}
+@media (max-width:520px){.criacao{grid-template-columns:1fr}.criacao>*{grid-column:1/-1}}
+@media (max-width:380px){.barra .abas button,.abas button{font-size:.54rem;letter-spacing:0;padding-left:.1rem;padding-right:.1rem}}
 /* ---------- losangos dos atributos (moldura do livro em imagem) ---------- */
 .d::before{inset:0;border:0;transform:none;background:var(--diamante) center/contain no-repeat}
 .d{width:66px;height:66px}
@@ -117,7 +141,7 @@ select{font-family:var(--corpo)}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid color-mix(in srgb,var(--tinta) 60%,transparent);outline-offset:1px;background:color-mix(in srgb,var(--tinta) 6%,transparent)}
 
 /* resultado da rolagem */
-.res-card{background-image:var(--textura-papel);background-size:cover;background-blend-mode:multiply}
+.res-card{background-image:var(--textura-papel);background-size:cover}
 .res-card h4,.res-card .grau,.res-topo{font-family:var(--titulo)}
 .t-total{font-family:var(--fonte-aniron);font-weight:400}
 

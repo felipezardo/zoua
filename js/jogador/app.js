@@ -149,7 +149,8 @@ function renderEscolhas() {
 }
 
 // ---------- Recompensas e Virtudes ----------
-const virtudesDisponiveis = () => VIRTUDES.filter(v => !v.c || v.c === state.cultura);
+const daCultura = (v, k) => !v.c || [].concat(v.c).includes(k);
+const virtudesDisponiveis = () => VIRTUDES.filter(v => daCultura(v, state.cultura));
 function renderSlots() {
   const nr = nivel('coracao_valor'), nv = nivel('astucia_valor');
   const escolhidasV = [0,1,2,3,4,5].map(i => state['v' + i]);
@@ -213,7 +214,7 @@ function armaAtual(i) {
 
 // Virtudes e Bênçãos que a ficha aplica sozinha (números da ficha ou rolagens). As demais são só informativas.
 const AUTO_V = ['confianca','destreza','resiliencia','duro','indomavel','elbereth','ponei','bri_res','patr_res','maos','dom','maestria','durin','povo','baruk','fumo','escuro','passaros','coragem','coragemdes','matador','alvo','disparo','luzir','ermos','encantamentos','invisivel','estranho','destino','elbereth','desaparecer','premonicao'];
-const AUTO_B = ['anoes','bardeses','elfos','hobbits','patrulheiros'];
+const AUTO_B = ['anoes','bardeses','elfos','hobbits','patrulheiros','beornings','elfosfloresta','altoselfos'];
 const marca = (auto) => auto ? ' [automático]' : ' [aplique à mão]';
 
 // ---------- Cálculos ----------
@@ -355,7 +356,7 @@ function danosEspeciaisHTML() {
   const BLQ = { Machados: 1, Briga: 1, Espadas: 2, Lanças: 3 }, corpo = [...new Set(armas.filter((a) => BLQ[a.p] && !a.dist).map((a) => `${a.p} +${BLQ[a.p]}`))];
   const pode = armas.some((a) => ['Arcos', 'Lanças', 'Espadas'].includes(a.p) || a.n === 'Adaga');
   const li = (k, extra) => `<li><b>${D[k].nome}</b> ${(window.Saber ? Saber.btn : () => '')(D[k].saber)} <small>(${D[k].custo}; ${DURA_ROTULO[D[k].ate]})</small> ${extra}</li>`;
-  return `<div class="danos-esp"><h5>Danos especiais <small>depois de acertar, gaste ícones de Sucesso; você escolhe antes de o dano ser aplicado</small></h5><ul>${li('pesado', `+${forca} de Resistência por ícone${armas.some((a) => a.duas) ? ' (+1 com arma de duas mãos)' : ''}.`)}${pode ? li('perfurar', 'Arcos, Lanças, Espadas ou Adaga: Golpe Perfurante.') : ''}${corpo.length ? li('defender', `Bloqueio ${corpo.join(', ')}.`) : ''}${escudo ? li('pancada', `FORÇA ${forca} contra o Nível do alvo.`) : ''}</ul></div>`;
+  return `<div class="danos-esp"><h5>Danos especiais <small>depois de acertar, gaste ícones de Sucesso; você escolhe antes de o dano ser aplicado</small></h5><ul>${li('pesado', `+${forca} de Resistência por ícone${armas.some((a) => a.duas) ? ' (+1 com arma de duas mãos)' : ''}.`)}${pode ? li('perfurar', 'Gaste 1 ícone para somar ao Dado de Façanha do ataque +1 (Espadas e Adaga), +2 (Arcos) ou +3 (Lanças), até 10, e obter Golpe Perfurante.') : ''}${corpo.length ? li('defender', `Bloqueio ${corpo.join(', ')}.`) : ''}${escudo ? li('pancada', `FORÇA ${forca} contra o Nível do alvo.`) : ''}</ul></div>`;
 }
 function renderEfeitosAtivos() {
   const l = state.efeitos || [];
@@ -378,7 +379,7 @@ const tem = (id) => { for (let i = 0; i < nivel('astucia_valor'); i++) if (state
 let rolCtx = { tipo: 'pericia' };
 // Reúne o que Bênçãos, Virtudes e Recompensas fazem nesta rolagem (fav/insp automáticos, opções de contexto, bônus).
 function efeitos(tipo, nome, arma) {
-  const e = { fav: [], insp: [], ctx: [], notas: [], bonus: 0 }, c = cult();
+  const e = { fav: [], insp: [], ctx: [], notas: [], bonus: 0, dados: 0 }, c = cult();
   const sab = nivel('astucia_valor'), elbUsos = state.elb_usos || 0;
   if (tem('invisivel')) e.ctx.push({ ef: 'dado', rot: 'Jogada forçada por espírito maligno ou fantasma: +1d (Contra o Invisível)' });
   if (tem('estranho') && ['Discernimento', 'Enigma'].includes(nome)) e.ctx.push({ ef: 'dado', rot: 'Na Terra de Bree: +1d (Estranho como Notícias de Bri)' });
@@ -391,6 +392,11 @@ function efeitos(tipo, nome, arma) {
   if (tipo === 'pericia') {
     const lv = num('p_' + nome) || 0, m = [];
     if (c === CULTURAS.elfos && !state.arrasado && lv >= 1) m.push('Perícia Élfica');
+    if (c === CULTURAS.altoselfos && !state.arrasado) m.push('Elfo (Altos Elfos)');
+    if (c === CULTURAS.elfosfloresta) e.ctx.push({ ef: 'magico', rot: 'Em uma floresta ou à noite, gasta 1 Esperança: sucesso Mágico (Povo Crepuscular)' });
+    if (tem('encantobeorn') && ['Fascínio', 'Atletismo', 'Vigilância', 'Caçada', 'Música', 'Ofício'].includes(nome)) e.ctx.push({ ef: 'magico', rot: 'Uma das três Perícias de FORÇA marcadas, gasta 1 Esperança: sucesso Mágico (O Encantamento de Beorn)' });
+    if (tem('vignatural') && ['Vigilância', 'Exploração', 'Busca'].includes(nome)) m.push('Vigilância Natural');
+    if (tem('remedios') && nome === 'Cura') { e.dados += 1; e.notas.push('Remédios Herbais: +1d em CURA (já somado). No fim de uma jornada, um teste de CURA também reduz a Fadiga.'); }
     if (tem('ermos') && ['Exploração', 'Caçada', 'Viagem'].includes(nome)) m.push('Vida nos Ermos');
     if (tem('encantamentos') && lv >= 1 && [state.enc1, state.enc2, state.enc3].includes(nome)) m.push('Pedaços de Encantamentos');
     if (m.length) e.ctx.push({ ef: 'magico', rot: 'Sucesso Mágico, gasta 1 Esperança: ' + m.join(' / ') });
@@ -400,10 +406,17 @@ function efeitos(tipo, nome, arma) {
     if (tem('matador')) e.ctx.push({ ef: 'fav', rot: 'Alvo com Poder 2 ou mais: ataque Favorecido (Matador de Dragões)' });
     if (tem('alvo') && arma.p === 'Arcos') e.fav.push('No Alvo');
     if (tem('disparo') && arma.p === 'Arcos') e.notas.push('Disparo Feroz: num Golpe Perfurante à distância, a PROTEÇÃO do alvo é Desfavorecida.');
+    if (c === CULTURAS.beornings && state.ferido) e.fav.push('Furioso');
+    if (tem('tiros')) e.ctx.push({ ef: 'insp', rot: 'Em floresta ou à noite: Inspirado (Tiros no Escuro)' });
+    if (tem('exploracaoflor')) e.ctx.push({ ef: 'fav', rot: 'Primeira rodada da batalha (saraivada ou corpo a corpo): Favorecido (Exploração Florestal)' });
+    if (tem('ruptor')) e.notas.push('Golpe Ruptor: num Golpe Perfurante corpo a corpo, a PROTEÇÃO do alvo é Desfavorecida.');
     if (tem('luzir')) e.notas.push('Luzir de Ira: ao acertar, o adversário perde 1 de Ódio/Determinação, mais 1 por ícone de Sucesso.');
   }
   if (tipo === 'protecao') {
     if (tem('duro') && !state.arrasado) e.fav.push('Duro como Pedra');
+    if (c === CULTURAS.beornings && state.ferido) e.fav.push('Furioso');
+    if (tem('tiros')) e.ctx.push({ ef: 'insp', rot: 'Em floresta ou à noite: Inspirado (Tiros no Escuro)' });
+    if (tem('casaco') && (!state.armadura_sel || /Couro/.test(state.armadura_sel))) { e.dados += 1; e.notas.push('Casaco de Pele: +1d na PROTEÇÃO (armadura de couro ou nenhuma), já somado.'); }
     e.notas.push('NA = valor de Ferimento da arma do atacante.');
     e.bonus = ['armadura', 'elmo'].some(i => recompensasEm(i).includes('ajustado')) ? 2 : 0;
     if (e.bonus) e.notas.push('Ajustado: +' + e.bonus + ' no resultado.');
@@ -422,7 +435,7 @@ function preparar(nome, atr, dados, chave, tipo = 'pericia', arma = null) {
   const sombraAlta = state._max_esp != null && (num('sombra') || 0) >= state._max_esp;
   if (sombraAlta) ef.notas.push('Sombra igual à Esperança máxima: todas as jogadas ficam Desfavorecidas.');
   $('#r-modo').value = fav ? (sombraAlta ? 'n' : 'f') : (sombraAlta ? 'd' : 'n'); $('#r-mod').value = 0; $('#r-extra').value = 0;
-  $('#r-insp').checked = ef.insp.length > 0; $('#r-esp').checked = false; $('#r-bonus').value = ef.bonus;
+  $('#r-insp').checked = ef.insp.length > 0; $('#r-esp').checked = false; $('#r-bonus').value = ef.bonus; $('#r-extra').value = ef.dados || 0;
   $('#r-notas').innerHTML = [...ef.fav.map(x => x + ': Favorecida.'), ...ef.insp.map(x => x + ': Inspirado.'), ...ef.notas].join('<br>');
   $('#r-ctx').innerHTML = ef.ctx.map(c => `<label class="cond"><input type="checkbox" data-ef="${c.ef}" data-sombra="${c.sombra || 0}" data-elb="${c.elb || 0}"> ${c.rot}</label>`).join('');
   $('#r-res').innerHTML = ''; rolCtx.ult = null; atualizarPrem(); abrirPainel(true);
@@ -485,7 +498,7 @@ $('#r-rolar').onclick = () => {
   const peso = (v) => v === 12 ? -1 : v; // 12 = Olho (pior), 11 = Runa (melhor)
   let f = [d(12)]; if (modo !== 'n') f.push(d(12));
   const fac = modo === 'f' ? f.reduce((a, b) => peso(b) > peso(a) ? b : a) : modo === 'd' ? f.reduce((a, b) => peso(b) < peso(a) ? b : a) : f[0];
-  const exausto = !!state.exausto, arrasado = !!state.arrasado;
+  const exausto = rolCtx.exaustoForcado != null ? rolCtx.exaustoForcado : !!state.exausto, arrasado = !!state.arrasado; // Proteção contra Golpe Perfurante: a Exaustão causada pelo próprio ataque ainda não vale (livro, p. 99)
   const suc = Array.from({ length: n }, () => d(6));
   const soma = suc.reduce((s, v) => s + (exausto && v <= 3 ? 0 : v), 0);
   const runa = fac === 11, olho = fac === 12, icones = suc.filter(v => v === 6).length;
@@ -503,9 +516,9 @@ $('#r-rolar').onclick = () => {
   if (bonus) chips.push(`Bônus ${bonus > 0 ? '+' : '−'}${Math.abs(bonus)}`);
   let extra = null; rolCtx.atq = null;
   if (rolCtx.tipo === 'ataque' && ok && rolCtx.arma) {
-    const a = rolCtx.arma, mi = tem('maos'), pesado = (num('forca_nivel') || 0) + (mi ? 1 : 0) + (a.duas ? 1 : 0), IC = icoSucesso();
+    const a = rolCtx.arma, mi = tem('maos'), pesado = (num('forca_nivel') || 0) + (mi ? 1 : 0) + (a.duas ? 1 : 0) + (tem('grandeforca') ? 2 : 0), IC = icoSucesso();
     const maos = a.duas ? ' (já inclui +1 por usar duas mãos)' : a.m === 12 ? ' (+1 se empunhar com duas mãos)' : '';
-    const perf = !olho && a.n !== 'Desarmado' && (runa || fac >= (a.afiada ? 9 : 10)); rolCtx.atq = { pesado, perf, escudo: !!itemDefesa('escudo', ESCUDOS), forca: num('forca_nivel') || 0 };
+    const perf = !olho && a.n !== 'Desarmado' && (runa || fac >= (a.afiada ? 9 : 10)); rolCtx.atq = { pesado, perf, escudo: !!itemDefesa('escudo', ESCUDOS), forca: num('forca_nivel') || 0, fac: (runa || olho) ? 0 : fac, minPerf: a.afiada ? 9 : 10, maos: mi, porIcone: { Espadas: 1, Arcos: 2, 'Lanças': 3 }[a.p] || (a.n === 'Adaga' ? 1 : 0) }; // a Adaga perfura como uma Espada (livro, p. 99 e tabela da p. 100)
     const ch = [{ html: `Perda de Resistência: <b>${a.d}</b>` }];
     if (icones) ch.push({ html: `${icones} ${IC}: Golpe Pesado +${pesado} por ícone${maos}` });
     if (perf) ch.push({ alerta: true, html: `Golpe Perfurante! PROTEÇÃO contra Ferimento <b>${a.f}</b>` });
@@ -513,12 +526,13 @@ $('#r-rolar').onclick = () => {
     if (a.p !== 'Arcos') det.push(`Defender: Bloqueio +${a.p === 'Lanças' ? 3 : a.p === 'Espadas' ? 2 : 1} na rodada.`);
     if (itemDefesa('escudo', ESCUDOS)) det.push('Pancada de Escudo: se sua FORÇA superar o Nível de Atributo do alvo, ele perde 1d na rodada.');
     if (mi) det.push('Mãos Inclementes: o +1 já está no Golpe Pesado; ao usar Perfurar, some +1 ao Dado de Façanha.');
-    if (!perf && icones >= 1 && !olho && a.n !== 'Desarmado' && (['Arcos', 'Lanças', 'Espadas'].includes(a.p) || a.n === 'Adaga')) det.push(`Perfurar: gaste 1 ${IC} para elevar o Dado de Façanha (até 10) e causar Golpe Perfurante.`);
+    if (!perf && icones >= 1 && !olho && a.n !== 'Desarmado' && (['Arcos', 'Lanças', 'Espadas'].includes(a.p) || a.n === 'Adaga')) det.push(`Perfurar: cada ${IC} gasto soma +1 (Espadas), +2 (Arcos) ou +3 (Lanças) ao Dado de Façanha, até 10; com 10 o golpe é Perfurante.`);
     extra = { chips: ch, det };
   }
   mostrarRolagem({ nome: $('#r-alvo').textContent.replace(/ \(Favorecida\)$/, ''), grau, ok, magico, na, total, bonus, f, fac, modo, suc, exausto, arrasado, runa, olho, icones, chips, extra,
     nota: insp && !gastou ? 'Inspirado só tem efeito ao gastar Esperança.' : '' });
   $('#r-esp').checked = false;
+  if (rolCtx.tipo === 'protecao' && window.aoProtecaoRolada) window.aoProtecaoRolada({ ok, total, na, fac, runa, olho, rid: rolCtx.protRid });
   if (rolCtx.tipo === 'ataque' && window.aoAtaqueRolado) window.aoAtaqueRolado({ ok, grau, icones, olho, runa, arma: rolCtx.arma, atq: rolCtx.atq }); // usado pelo ataque a partir do token da cena
   aplicar(); salvar();
 };
