@@ -1,0 +1,164 @@
+/* ============ Visual do projeto de referência (oua-2e) aplicado ao projeto ============
+   Carregado por último. Só muda a aparência: sem tocar em estrutura, ids ou comportamento.
+   Tudo que é imagem vem de assets/oua/. Para voltar ao visual antigo, remova o <link> deste arquivo nos dois .html. */
+
+/* ---------- tokens (mapeados nas variáveis que o projeto já usava) ---------- */
+:root{
+  --tor-red:#a65148;--tor-light-red:#bf4337;--tor-coral:#cf6564;--tor-gold:#deb34f;
+  --papel:#f9f8f6;--tinta:#bf4337;--borda-tor:#a65148;--texto:#231f19;--linha:#d0baa1;--fundo:#d9cbab;
+  --barra:#1f1d1d;--barra-t:#d0baa1;--campo:rgba(249,248,246,.6);--ok:#3d6b2c;--veu:rgba(20,18,19,.8);
+  --fonte-aniron:'AnironBold','NewBaskerville',Georgia,serif;
+  --titulo:'NewBaskervilleSemibold','NewBaskerville',Georgia,serif;
+  --corpo:'NewBaskerville','Times New Roman',serif;
+  --ui:'FuturaStandIn','Jost','Helvetica Neue',Arial,sans-serif;
+  --tabela:'NiveauGrotesk','Helvetica Neue',Arial,sans-serif;
+  --textura-papel:url(../assets/oua/img/tor-page-background.webp);
+  --filete:1px solid var(--borda-tor);--duplo:2px solid var(--borda-tor);
+  --pagina-fundo:url(../assets/oua/img/product-background-gradient-the-one-ring-light.webp);
+  --papel-topo:url(../assets/oua/img/body-top-bg-no-banner-rev.png);
+  --diamante:url(../assets/oua/img/diamond-frame.png);
+}
+:root[data-theme="dark"]{
+  --papel:#292626;--tinta:#e2675f;--borda-tor:#a65148;--texto:#f2ece4;--linha:#4d4640;--fundo:#192023;
+  --barra:#141213;--barra-t:#d0baa1;--campo:rgba(0,0,0,.28);--ok:#8cc58a;--veu:rgba(0,0,0,.82);
+  --pagina-fundo:url(../assets/oua/img/product-background-gradient-the-one-ring.webp);
+  --diamante:url(../assets/oua/img/diamond-frame-thicker.png);
+}
+
+/* ---------- página ---------- */
+html{background:var(--fundo) var(--pagina-fundo) center top/cover no-repeat fixed;min-height:100%}
+:root[data-theme="dark"]{background-image:url(../assets/oua/img/product-background-image-the-one-ring.webp),var(--pagina-fundo);background-size:100% auto,cover;background-position:center top,center;background-repeat:no-repeat,no-repeat;background-attachment:scroll,fixed}
+body{font-family:var(--corpo);background:transparent;line-height:1.45;min-height:100vh}
+@media (max-width:700px){html,:root[data-theme="dark"]{background-attachment:scroll}}
+
+/* ---------- cabeçalho ---------- */
+.barra{background:var(--barra);border-bottom:1px solid var(--borda-tor);min-height:3.4rem}
+.barra strong,.barra .marca{font-family:var(--fonte-aniron);font-weight:400;font-size:1.15rem;letter-spacing:.05em;text-transform:uppercase;color:#f9f8f6}
+.barra .abas{border:1px solid var(--barra-t)}
+.barra .abas button,.barra .voltar,.barra button.voltar{font-family:var(--ui);font-weight:700;font-size:.74rem;letter-spacing:.09em;color:var(--barra-t)}
+.barra .abas button.on,.barra .abas button[aria-selected="true"]{background:var(--borda-tor);color:#fefdf5}
+@media (hover:hover){.barra .abas button:not(.on):hover{color:#f9f8f6}}
+#status{font-family:var(--ui)}
+
+/* ---------- tipografia ---------- */
+h2{font-family:var(--fonte-aniron);font-weight:400;font-size:1.4rem;letter-spacing:.05em;text-transform:uppercase;color:var(--tinta)}
+h3{font-family:var(--titulo);font-weight:600;letter-spacing:.03em;color:var(--tinta)}
+.nome{font-family:var(--ui);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+.nome input{font:400 1.9rem var(--fonte-aniron);letter-spacing:.05em;color:var(--texto);border:1px solid var(--borda-tor);background:var(--campo)}
+.campo{font-family:var(--ui);font-weight:600;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--borda-tor)}
+:root[data-theme="dark"] .campo{color:var(--linha);filter:none;color:#d0baa1}
+.campo input,.campo select,.campo textarea{font-family:var(--corpo);font-weight:400;font-size:1rem;letter-spacing:0;text-transform:none;color:var(--texto)}
+.cab{font-family:var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--borda-tor)}
+.pericias li{font-family:var(--corpo);font-size:.98rem;font-weight:400}
+.losango{font-family:var(--ui);font-weight:600;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texto)}
+.d input,.d output{font-family:var(--fonte-aniron);font-weight:400}
+.nota{font-family:var(--corpo)}
+.nota{opacity:.85}
+
+/* ---------- botões ---------- */
+button,.btn,input[type=file]::file-selector-button{font-family:var(--ui)}
+.barra button,.btn,.hub-acoes>*,.hub-acoes button,.card-botoes button,.dlg-botoes button,.grande,.s-botoes button,.s-linha button,#r-rolar,#sortear,.atacar,.atacar-sar,#prot,#abrir-chamado,#proximo,#abrir-exp,#exp-ok,#exp-zerar,#exp-cancelar{font-family:var(--ui);font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.78rem;line-height:1.2}
+.btn,.hub-acoes>*,.hub-acoes button,.card-botoes button,.dlg-botoes button,.grande,.s-botoes button,#r-rolar,#sortear,#proximo,#abrir-exp,#exp-ok,#abrir-chamado{background:var(--borda-tor);color:#fefdf5;border:1px solid var(--borda-tor)}
+:root[data-theme="dark"] .btn,:root[data-theme="dark"] .hub-acoes button,:root[data-theme="dark"] .card-botoes button,:root[data-theme="dark"] .dlg-botoes button,:root[data-theme="dark"] .grande,:root[data-theme="dark"] #r-rolar,:root[data-theme="dark"] #sortear{background:#b9564c;border-color:#b9564c;color:#fefdf5}
+@media (hover:hover){.btn:hover,.hub-acoes button:hover,.card-botoes button:hover,.dlg-botoes button:hover,.grande:hover,#r-rolar:hover,#sortear:hover{filter:brightness(1.1)}}
+.hub-acoes>*{font-family:var(--ui);font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.78rem}
+.hub-acoes>.ghost,.hub-acoes>a,.hub-acoes>.btn.sec{background:transparent;color:var(--tinta);border:1px solid var(--tinta)}
+#r-rolar{min-height:2.6rem;font-size:.9rem;letter-spacing:.1em}
+
+/* ---------- papel texturizado ---------- */
+.ficha,.hub,.vista,.pagina-cenas,.rolagem,.rede-feed,dialog,.cena-fila,.card-ficha,.card-heroi,.card-adv,.atq-card,.cena-atq,.bib-item,.musica-mini,.visor-ferr,.visor-zoom,.pal-item,.cartao{
+  background-color:var(--papel);background-image:var(--textura-papel);background-size:cover;background-position:center;background-blend-mode:multiply}
+:root[data-theme="dark"] .ficha,:root[data-theme="dark"] .hub,:root[data-theme="dark"] .rolagem,:root[data-theme="dark"] .rede-feed,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .cena-fila,:root[data-theme="dark"] .card-ficha,:root[data-theme="dark"] .card-heroi,:root[data-theme="dark"] .card-adv,:root[data-theme="dark"] .atq-card,:root[data-theme="dark"] .cena-atq,:root[data-theme="dark"] .bib-item,:root[data-theme="dark"] .musica-mini,:root[data-theme="dark"] .visor-ferr,:root[data-theme="dark"] .visor-zoom,:root[data-theme="dark"] .pal-item,:root[data-theme="dark"] .cartao{background-image:none}
+
+/* ---------- molduras da página (ficha, hub e diálogos) ---------- */
+.ficha,.hub,.vista,.pagina-cenas{position:relative;border:15px solid transparent;border-image:url(../assets/oua/img/box-border.webp) 40/29px/0 repeat;background-clip:padding-box;background-origin:padding-box;
+  background-image:var(--papel-topo),var(--textura-papel);background-size:100% auto,cover;background-position:center top,center;background-repeat:no-repeat,no-repeat;margin-top:2.4rem;margin-bottom:1.2rem}
+.ficha,.hub,.pagina-cenas{width:calc(100% - 2.2rem)}
+.vista{margin-top:0}
+.ficha::before,.ficha::after,.hub::before,.hub::after,.vista::before,.vista::after,.pagina-cenas::before,.pagina-cenas::after{content:"";position:absolute;top:calc(-17px - 15px);width:50px;height:40px;background:no-repeat 0 0/40px auto;pointer-events:none;z-index:1}
+.ficha::before,.hub::before,.vista::before,.pagina-cenas::before{left:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-all-red.png)}
+.ficha::after,.hub::after,.vista::after,.pagina-cenas::after{right:calc(-12px - 15px);background-image:url(../assets/oua/img/box-corner-flourish-rev-all-red.png)}
+:root[data-theme="dark"] .ficha,:root[data-theme="dark"] .hub,:root[data-theme="dark"] .vista,:root[data-theme="dark"] .pagina-cenas{background-image:none}
+/* dentro da Mesa a moldura é só a de fora */
+.vista .ficha,.vista .pagina-cenas,.vista .hub{border:0;border-image:none;background:none;margin:0;width:auto;max-width:none}
+.vista .ficha::before,.vista .ficha::after,.vista .pagina-cenas::before,.vista .pagina-cenas::after{display:none}
+dialog{border:10px solid transparent;border-image:url(../assets/oua/img/box-border.webp) 40/20px/0 repeat;background-clip:padding-box}
+dialog::backdrop{background:var(--veu)}
+.rolagem,.rede-feed,.atq-card,.cena-atq,.musica-mini,.visor-ferr,.visor-zoom{border:var(--duplo)}
+.cena-fila,.card-ficha,.card-heroi,.card-adv,.bib-item{border:var(--filete);outline-color:var(--borda-tor)}
+.card-retrato{border:1px solid var(--borda-tor)}
+
+/* hub: logo do jogo em vermelho sobre o papel */
+.hub::before{}
+.hub>h2{display:flex;flex-direction:column;align-items:center;gap:.4rem}
+.hub>h2::before{content:"";display:block;width:min(15rem,70%);aspect-ratio:848/230;background:var(--tinta);-webkit-mask:url(../assets/oua/img/logo-oua.svg) center/contain no-repeat;mask:url(../assets/oua/img/logo-oua.svg) center/contain no-repeat}
+
+/* ---------- filetes: mantêm os duplos finos da ficha original (PDF); só as linhas das perícias usam a imagem do livro ---------- */
+.col:first-child{background:none;padding-left:0}
+.pericias li{border-bottom:0;background:url(../assets/oua/img/table-row-border.png) bottom left/100% 3px no-repeat;padding:.22rem 0 .3rem}
+:root[data-theme="dark"] .topo,:root[data-theme="dark"] .equip,:root[data-theme="dark"] .col,:root[data-theme="dark"] .lateral{filter:none}
+
+
+.mapa-area,.visor{border:var(--duplo)}
+:root{--duplo-fino:3px double var(--borda-tor)}
+.topo,.jor-cima,.mesa-topo,.cena-topo{border-bottom:var(--duplo-fino)}
+.equip,.combate{border-top:var(--duplo-fino)}
+.criacao{border-top:var(--duplo-fino);border-bottom:var(--duplo-fino)}
+.col,.lateral{border-left:var(--duplo-fino)}
+.col:first-child{border-left:0}
+@media (max-width:760px){.col,.lateral{border-left:0;border-top:var(--duplo-fino)}.col:first-child{border-top:0}}
+
+/* ---------- losangos dos atributos (moldura do livro em imagem) ---------- */
+.d::before{inset:0;border:0;transform:none;background:var(--diamante) center/contain no-repeat}
+.d{width:66px;height:66px}
+
+/* campos de formulário */
+select{font-family:var(--corpo)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid color-mix(in srgb,var(--tinta) 60%,transparent);outline-offset:1px;background:color-mix(in srgb,var(--tinta) 6%,transparent)}
+
+/* resultado da rolagem */
+.res-card{background-image:var(--textura-papel);background-size:cover;background-blend-mode:multiply}
+.res-card h4,.res-card .grau,.res-topo{font-family:var(--titulo)}
+.t-total{font-family:var(--fonte-aniron);font-weight:400}
+
+@media print{
+  html,body{background:#fff!important}
+  .ficha,.hub,dialog{border:1px solid #444!important;border-image:none!important;background:#fff!important;margin-top:0}
+  .ficha::before,.ficha::after,.hub::before,.hub::after{display:none}
+}
+
+
+/* ---------- dados: bandeja 3D e dados 2D temáticos ---------- */
+:root{--dado-anel:#deb34f;--dado-corpo:#ECE5D6;--dado-tinta:#C9434A}
+:root[data-dados-tema="preto"]{--dado-corpo:#151515;--dado-tinta:#AB4547}
+:root[data-dados-tema="gondor"]{--dado-corpo:#14354B;--dado-tinta:#C3CED2}
+.d3-bay{position:relative;width:100%;height:12.5rem;margin:.4rem 0 .2rem;overflow:hidden;cursor:pointer;border:1px solid var(--linha);background:color-mix(in srgb,#d0baa1 22%,transparent);box-shadow:inset 0 2px 6px rgba(35,31,25,.22)!important}
+.d3-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (max-width:600px){.d3-bay{height:11rem}}
+.d3-ctl{position:absolute;right:.3rem;bottom:.3rem;z-index:2;display:flex;align-items:center;gap:.3rem;cursor:default}
+.d3-temas{display:inline-flex;gap:.2rem}
+.d3-ctl button{display:grid;place-items:center;min-height:0;padding:0;background:rgba(254,253,245,.82);border:1px solid var(--tinta);color:var(--tinta)}
+.d3-temas button{width:2rem;height:2rem}
+.d3-temas img{width:1.6rem;height:1.6rem;object-fit:contain}
+.d3-temas button[aria-pressed="true"]{outline:2px solid var(--tinta);outline-offset:1px}
+.d3-anim{height:2rem;padding:0 .55rem!important;font:700 .66rem var(--ui,sans-serif);letter-spacing:.06em;text-transform:uppercase}
+.d3-anim[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.res-card.aguardando{opacity:0;max-height:0;overflow:hidden;margin:0;padding:0;border-width:0;pointer-events:none}
+@media print{.d3-bay{display:none}}
+
+/* dado 2D: corpo + tinta (mesma máscara do dado 3D) */
+.dado{position:relative;display:inline-block;flex:none;vertical-align:middle;min-width:0;width:2.9rem;height:2.9rem;padding:0;background:none;border:0;color:inherit;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.dado.dado-s{width:2.5rem;height:2.5rem}
+.dado .d-corpo,.dado .d-tinta{position:absolute;inset:0;display:block}
+.dado .d-corpo{background:var(--dado-corpo)}
+.dado-f .d-corpo{clip-path:polygon(50% 11%,93% 42%,79% 93%,21% 93%,7% 42%)}
+.dado-s .d-corpo{clip-path:inset(6%)}
+.dado .d-tinta{background:var(--dado-tinta);-webkit-mask:var(--m) center/90% 90% no-repeat;mask:var(--m) center/90% 90% no-repeat}
+.dado.dado.runa,.dado.dado.olho,.dado.dado.seis{background:none}
+.dado.usado{outline:0}
+.dado.usado::after{content:"";position:absolute;inset:-3px;border:2px solid var(--dado-anel);border-radius:50%!important;pointer-events:none}
+.dado.dado-s.usado::after{border-radius:0!important}
+.dado.descartado,.dado.zero{opacity:.45;filter:none}
+.dado.zero>span{text-decoration:none}
+.bandeja.mini .dado{width:1.9rem;height:1.9rem;min-width:0;border:0;filter:none}
+.bandeja.mini .dado-f{width:2.1rem;height:2.1rem}

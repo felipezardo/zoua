@@ -7,19 +7,20 @@
   const reduzir = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.icoSucesso = () => ico('sucesso', 'ico-suc');
 
-  const facaFacanha = (v) => (v === 11 ? ico('runa', 'ico-runa') : v === 12 ? ico('olho', 'ico-olho') : `<span>${v}</span>`);
   const nomeFacanha = (v) => (v === 11 ? 'Runa de Gandalf' : v === 12 ? 'Olho de Sauron' : String(v));
+  // Dado 2D: corpo e tinta nas cores do tema escolhido (ver Dados3D e css/oua.css). A máscara é a mesma face do dado 3D.
+  const MASC = new URL('assets/oua/dados/', document.baseURI).href; // absoluta: url() em variável CSS é relativa ao .css, não à página
+  const mascaraFacanha = (v) => `${MASC}feat-die-mask-${v <= 10 ? v : v === 11 ? 'G' : 'Eye'}.png`;
+  const mascaraSucesso = (v) => `${MASC}success-die-mask-${v}.png`;
+  const tile = (tipo, v, cls, i) => `<span class="dado ${tipo === 'f' ? 'dado-f' : 'dado-s'} ${cls}" style="--i:${i};--m:url('${tipo === 'f' ? mascaraFacanha(v) : mascaraSucesso(v)}')"><i class="d-corpo"></i><i class="d-tinta"></i></span>`;
 
   function tilesFacanha(r, mini) {
     const usado = r.f.indexOf(r.fac);
-    return r.f.map((v, i) => {
-      const cls = ['dado', 'dado-f', v === 11 ? 'runa' : '', v === 12 ? 'olho' : '', r.f.length > 1 ? (i === usado ? 'usado' : 'descartado') : ''].join(' ');
-      return `<span class="${cls}" style="--i:${i}">${facaFacanha(v)}</span>`;
-    }).join('');
+    return r.f.map((v, i) => tile('f', v, [v === 11 ? 'runa' : '', v === 12 ? 'olho' : '', r.f.length > 1 ? (i === usado ? 'usado' : 'descartado') : ''].join(' '), i)).join('');
   }
   function tilesSucesso(r) {
     if (!r.suc.length) return '<span class="vazio">nenhum</span>';
-    return r.suc.map((v, i) => `<span class="dado dado-s${r.exausto && v <= 3 ? ' zero' : ''}${v === 6 ? ' seis' : ''}" style="--i:${i + r.f.length}">${v === 6 ? ico('sucesso', 'ico-suc') : `<span>${v}</span>`}</span>`).join('');
+    return r.suc.map((v, i) => tile('s', v, `${r.exausto && v <= 3 ? 'zero' : ''}${v === 6 ? ' seis' : ''}`, i + r.f.length)).join('');
   }
   function veredito(r) {
     const n = r.magico ? 1 : r.ok ? Math.min(r.icones, 3) : 0;
@@ -72,7 +73,7 @@
     msg.hidden = !desfazer;
     ol.innerHTML = h.map((e) => `<li class="${e.ok ? 'h-ok' : 'h-falha'}"><details><summary><span class="h-marca" aria-hidden="true">${e.ok ? '✓' : '✕'}</span><span class="h-nome">${esc(e.nome)}</span><span class="h-res">${e.auto ? 'automático' : `${e.total} / NA ${e.na}`}</span></summary>
       <div class="h-det"><strong>${esc(e.grau)}</strong> <time>${new Date(e.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
-      <div class="bandeja mini" aria-hidden="true"><div class="dados">${tilesFacanha(e)}${e.suc.map((v) => `<span class="dado dado-s${e.exausto && v <= 3 ? ' zero' : ''}">${v === 6 ? ico('sucesso', 'ico-suc') : `<span>${v}</span>`}</span>`).join('')}</div></div></div></details></li>`).join('');
+      <div class="bandeja mini" aria-hidden="true"><div class="dados">${tilesFacanha(e)}${e.suc.map((v) => tile('s', v, e.exausto && v <= 3 ? 'zero' : '', 0)).join('')}</div></div></div></details></li>`).join('');
   }
   const bLimpar = document.getElementById('r-limpar'), bDesfazer = document.getElementById('r-desfazer');
   if (bLimpar) bLimpar.onclick = () => {
@@ -83,12 +84,29 @@
 
   // ---------- API usada por app.js e sombra.js ----------
   window.htmlResultado = html;
+  // A bandeja 3D só aparece quando há WebGL, a animação está ligada e a pessoa não pediu "reduzir movimento".
+  const usar3d = (r) => !!(window.Dados3D && Dados3D.animar && !reduzir() && Array.isArray(r.f) && Dados3D.suportado());
   window.mostrarRolagem = (r, alvo = '#r-res', guardar = true) => {
     const el = document.querySelector(alvo); if (!el) return;
     el.innerHTML = html(r);
-    el.querySelectorAll('.t-total').forEach(contar);
-    const card = el.querySelector('.res-card'); if (card) { card.classList.remove('nova'); void card.offsetWidth; card.classList.add('nova'); }
-    el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
+    const card = el.querySelector('.res-card');
+    const revelar = () => { // mostra o resultado e faz o total "subir"
+      if (!card || !card.isConnected) return;
+      card.classList.remove('aguardando', 'nova'); void card.offsetWidth; card.classList.add('nova');
+      el.querySelectorAll('.t-total').forEach(contar);
+      el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
+    };
+    if (card && usar3d(r)) {
+      const bandeja = document.createElement('div'); bandeja.className = 'd3-bay'; bandeja.setAttribute('role', 'img'); bandeja.setAttribute('aria-label', 'Dados rolando');
+      bandeja.append(Dados3D.controles()); el.prepend(bandeja); card.classList.add('aguardando');
+      const ctl = Dados3D.jogar(bandeja, r, { aoParar: revelar, aoPerder: () => { bandeja.remove(); revelar(); } });
+      bandeja.addEventListener('click', () => ctl.parar()); // tocar na bandeja pula a animação
+      el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
+    } else {
+      el.querySelectorAll('.t-total').forEach(contar);
+      if (card) { card.classList.remove('nova'); void card.offsetWidth; card.classList.add('nova'); }
+      el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
+    }
     if (guardar) registrar(r);
     if (guardar && window.RedeUI) RedeUI.publicarRolagem(r);
   };

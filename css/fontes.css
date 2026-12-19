@@ -1,0 +1,16 @@
+/* Fontes locais (do projeto de referência oua-2e). Sem depender de internet. Libre Caslon: licença em assets/oua/fontes/LICENSE-LibreCaslonText.txt */
+@font-face{font-family:'FuturaStandIn';src:url('../assets/oua/fontes/jost-latin-500-normal.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap;size-adjust:102.5%;}
+@font-face{font-family:'FuturaStandIn';src:url('../assets/oua/fontes/jost-latin-600-normal.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap;size-adjust:102.5%;}
+@font-face{font-family:'FuturaStandIn';src:url('../assets/oua/fontes/jost-latin-700-normal.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap;size-adjust:102.5%;}
+@font-face{font-family:'AnironBold';src:url('../assets/oua/fontes/Aniron-Bold.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'NewBaskervilleSemibold';src:url('../assets/oua/fontes/NewBaskervilleITCProSemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap;ascent-override:80%;descent-override:20%;}
+@font-face{font-family:'LibreCaslonTextBold';src:url('../assets/oua/fontes/LibreCaslonText-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap;}
+@font-face{font-family:'NewBaskerville';src:url('../assets/oua/fontes/NewBaskervilleStdRoman.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;ascent-override:80%;descent-override:20%;}
+@font-face{font-family:'NiveauGrotesk';src:url('../assets/oua/fontes/NiveauGroteskRegular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'NiveauGrotesk';src:url('../assets/oua/fontes/NiveauGroteskRegular-Italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap;}
+@font-face{font-family:'NiveauGrotesk';src:url('../assets/oua/fontes/NiveauGroteskMedium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap;}
+@font-face{font-family:'NiveauGrotesk';src:url('../assets/oua/fontes/NiveauGroteskMedium-Italic.woff2') format('woff2');font-weight:500;font-style:italic;font-display:swap;}
+@font-face{font-family:'NiveauGrotesk';src:url('../assets/oua/fontes/NiveauGroteskBold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap;}
+@font-face{font-family:'Kereru-Italic';src:url('../assets/oua/fontes/Kereru-Italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap;}
+@font-face{font-family:'Beaufort';src:url('../assets/oua/fontes/Beaufort-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'EksellDisplay';src:url('../assets/oua/fontes/EksellDisplay-Small.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ficha de personagem – O Um Anel 2e</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/oua/fontes/NewBaskervilleStdRoman.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/oua/fontes/Aniron-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fontes.css?v=13">
 <script>try{if(localStorage.getItem("um-anel-tema")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=12">
-<link rel="stylesheet" href="css/animacoes.css?v=12">
-<link rel="stylesheet" href="css/livro.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/animacoes.css?v=13">
+<link rel="stylesheet" href="css/livro.css?v=13">
+<link rel="stylesheet" href="css/oua.css?v=13">
 </head>
 <body>
 <nav class="barra" aria-label="Navegação">
@@ -211,29 +212,31 @@
   <p id="s-ajuda" class="nota"></p>
   <div class="dlg-botoes"><button type="button" id="s-fechar">Fechar</button></div>
 </dialog>
-<script src="js/dados/data.js?v=12"></script>
-<script src="js/comum/arte.js?v=12"></script>
-<script src="js/jogador/app.js?v=12"></script>
-<script src="js/comum/jornada.js?v=12"></script>
-<script src="js/jogador/hub.js?v=12"></script>
-<script src="js/comum/mapa.js?v=12"></script>
-<script src="js/jogador/sombra.js?v=12"></script>
-<script src="js/comum/rolagem.js?v=12"></script>
+<script src="js/dados/data.js?v=13"></script>
+<script src="js/comum/arte.js?v=13"></script>
+<script src="js/jogador/app.js?v=13"></script>
+<script src="js/comum/jornada.js?v=13"></script>
+<script src="js/jogador/hub.js?v=13"></script>
+<script src="js/comum/mapa.js?v=13"></script>
+<script src="js/jogador/sombra.js?v=13"></script>
+<script src="js/comum/dados-fisica.js?v=13"></script>
+<script src="js/comum/dados3d.js?v=13"></script>
+<script src="js/comum/rolagem.js?v=13"></script>
 <script>window.REDE_PAPEL = 'jogador'; window.REDE_NOME = () => (typeof state !== 'undefined' && state.nome) || '';</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="js/rede/firebase-config.js?v=12"></script>
-<script src="js/rede/nuvem.js?v=12"></script>
-<script src="js/rede/rede.js?v=12"></script>
-<script src="js/rede/rede-ui.js?v=12"></script>
-<script src="js/rede/rede-ficha.js?v=12"></script>
-<script src="js/jogador/jornada-jogador.js?v=12"></script>
-<script src="js/comum/musica.js?v=12"></script>
-<script src="js/comum/visor.js?v=12"></script>
-<script src="js/comum/palco.js?v=12"></script>
-<script src="js/comum/arrastar.js?v=12"></script>
-<script src="js/jogador/cena-jogador.js?v=12"></script>
-<script src="js/comum/saber.js?v=12"></script>
-<script src="js/comum/livro.js?v=12"></script>
+<script src="js/rede/firebase-config.js?v=13"></script>
+<script src="js/rede/nuvem.js?v=13"></script>
+<script src="js/rede/rede.js?v=13"></script>
+<script src="js/rede/rede-ui.js?v=13"></script>
+<script src="js/rede/rede-ficha.js?v=13"></script>
+<script src="js/jogador/jornada-jogador.js?v=13"></script>
+<script src="js/comum/musica.js?v=13"></script>
+<script src="js/comum/visor.js?v=13"></script>
+<script src="js/comum/palco.js?v=13"></script>
+<script src="js/comum/arrastar.js?v=13"></script>
+<script src="js/jogador/cena-jogador.js?v=13"></script>
+<script src="js/comum/saber.js?v=13"></script>
+<script src="js/comum/livro.js?v=13"></script>
 </body>
 </html>
