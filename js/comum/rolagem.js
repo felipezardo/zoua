@@ -97,12 +97,11 @@
       el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
     };
     if (card && usar3d(r)) {
-      const bandeja = document.createElement('div'); bandeja.className = 'd3-bay'; bandeja.setAttribute('role', 'img'); bandeja.setAttribute('aria-label', 'Dados rolando');
-      bandeja.append(Dados3D.controles()); el.prepend(bandeja); card.classList.add('aguardando');
-      const ctl = Dados3D.jogar(bandeja, r, { aoParar: revelar, aoPerder: () => { bandeja.remove(); revelar(); } });
-      bandeja.addEventListener('click', () => ctl.parar()); // tocar na bandeja pula a animação
-      el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });
+      // os dados rolam pela tela inteira (camada própria); o cartão de resultado só aparece quando eles assentam
+      card.classList.add('aguardando');
+      Dados3D.jogar(null, r, { aoParar: revelar, aoPerder: revelar });
     } else {
+      if (window.Dados3D) Dados3D.limpar(); // some qualquer dado de uma rolagem anterior ainda na tela
       el.querySelectorAll('.t-total').forEach(contar);
       if (card) { card.classList.remove('nova'); void card.offsetWidth; card.classList.add('nova'); }
       el.scrollIntoView({ block: 'nearest', behavior: reduzir() ? 'auto' : 'smooth' });

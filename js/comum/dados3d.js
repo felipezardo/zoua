@@ -1,5 +1,5 @@
 // ============ Dados 3D: bandeja com WebGL (sem bibliotecas) ============
-// Desenha a simulação de dados-fisica.js. Faces com as máscaras do livro (assets/oua/dados), tema do dado (Marfim, Obsidiana, Gondor),
+// Desenha a simulação de dados-fisica.js numa camada que cobre a tela inteira (não bloqueia cliques), como num VTT. Faces com as máscaras do livro (assets/oua/dados), tema do dado (Marfim, Obsidiana, Gondor),
 // sombra sob cada dado, anel dourado no dado de Façanha que valeu e dados "apagados" (descartados / zerados por Exausto).
 // Só EXIBE: nunca decide resultado. Se o navegador não tiver WebGL ou a pessoa preferir, rolagem.js mostra os dados em 2D.
 (() => {
@@ -11,7 +11,7 @@
   const NOMES = { branco: 'Marfim', preto: 'Obsidiana', gondor: 'Gondor' };
   const MINIATURA = { branco: 'feat-die-roller.webp', preto: 'feat-die-roller-black.png', gondor: 'feat-die-roller-gondor.png' };
   const CHAVE_TEMA = 'um-anel-dados-tema', CHAVE_ANIM = 'um-anel-dados-anim';
-  const FOV = 30, TILT = 12, MARGEM = 0.4, FOLGA = 1.05, ELEVA = 1.5, CEL = 256, GRADE = 4, OPAC_APAGADO = 0.45, SOL = [-3, 9, 5];
+  const FOV = 30, TILT = 12, CEL = 256, GRADE = 4, OPAC_APAGADO = 0.45, SOL = [-3, 9, 5];
   const ler = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
 
@@ -102,11 +102,22 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
   const texturaDado = (tipo, tema) => tex[tipo + tema] || (tex[tipo + tema] = texDeCanvas(atlas(tipo, tema), true));
   const atributo = (prog, nome, buf, n) => { const l = gl.getAttribLocation(prog, nome); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
 
-  // ---------- câmera ----------
-  function camera(plano, asp) {
-    const th = Math.tan(FOV * Math.PI / 360), mw = Math.max(plano.meiaLargura + MARGEM, F.LARG_MIN), md = Math.max(plano.meiaProf + MARGEM, F.LARG_MIN * F.RAZAO_PROF);
-    const dist = Math.max(md / th, mw / (th * Math.max(asp, 0.5))) * FOLGA + ELEVA, t = TILT * Math.PI / 180;
-    return { pos: [0, dist * Math.cos(t), dist * Math.sin(t)] };
+  // ---------- câmera: enquadra a janela inteira; a bandeja física é a parte do chão que aparece na tela ----------
+  const PX_POR_UNIDADE = [36, 48]; // dado de Façanha ≈ 2,1 unidades: 75 a 100 px
+  function enquadrar(W, H) {
+    const th = Math.tan(FOV * Math.PI / 360), t = TILT * Math.PI / 180, ppu = Math.min(PX_POR_UNIDADE[1], Math.max(PX_POR_UNIDADE[0], Math.min(W, H) / 12));
+    const dist = (H / (2 * ppu)) / th, pos = [0, dist * Math.cos(t), dist * Math.sin(t)], asp = W / H;
+    // raios dos cantos da tela até o chão (y = 0)
+    const f = [-pos[0], -pos[1], -pos[2]], fl = Math.hypot(...f), fw = f.map((v) => v / fl), dir = (nx, ny) => {
+      const dir0 = [fw[0] + nx * asp * th, fw[1], fw[2]]; // direita = (1,0,0)
+      const cima = [0, -fw[2], fw[1]]; // perpendicular a "frente" no plano y-z, apontando para cima
+      const cl = Math.hypot(...cima), c2 = cima.map((v) => v / cl);
+      return [dir0[0] + ny * th * c2[0], dir0[1] + ny * th * c2[1], dir0[2] + ny * th * c2[2]];
+    };
+    const chao = (nx, ny) => { const d = dir(nx, ny), k = -pos[1] / d[1]; return [pos[0] + k * d[0], pos[2] + k * d[2]]; };
+    const bE = chao(-1, -1), bD = chao(1, -1), tE = chao(-1, 1), tD = chao(1, 1);
+    const metadeL = Math.min(Math.abs(bE[0]), Math.abs(bD[0])) * 0.94, metadeP = Math.min(Math.abs(bE[1]), Math.abs(tE[1]), Math.abs(bD[1]), Math.abs(tD[1])) * 0.94;
+    return { pos, bandeja: { meiaLargura: Math.max(metadeL, 3), meiaProf: Math.max(metadeP, 3) }, escalaVel: Math.min(2.2, Math.max(1, metadeL / 9)) };
   }
   function pose(plano, i, ms) {
     const f = plano.dados[i].quadros, ult = plano.quadros - 1, fr = Math.min(ult, Math.max(0, ms * F.FPS / 1000)), lo = Math.floor(fr), hi = Math.min(lo + 1, ult), t = fr - lo, a = lo * 7, b = hi * 7;
@@ -128,15 +139,19 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
       ...suc.map((v) => ({ tipo: 'sucesso', rotulo: v, apagado: !!r.exausto && v <= 3, valeu: false }))];
   }
 
-  function jogar(host, r, opcoes = {}) {
+  const PERMANENCIA = 2600; // quanto os dados ficam à vista depois de assentar, antes de dissolver
+  function jogar(_ignorado, r, opcoes = {}) {
     if (ativo) ativo.destruir();
     const specs = especificacoes(r);
     if (!specs.length) { if (opcoes.aoParar) opcoes.aoParar(); return { parar() {}, destruir() {} }; }
-    const id = opcoes.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)), plano = F.simular(id, specs);
-    const ctl = { opcoes, plano, host, parou: false, assentado: false, quadro: 0, timer: 0, observador: null, vistas: [], t0: 0, destruido: false };
+    const palco = document.createElement('div'); palco.className = 'd3-palco'; palco.setAttribute('aria-hidden', 'true'); document.body.appendChild(palco);
+    const host = palco, quadro = enquadrar(window.innerWidth, window.innerHeight);
+    const id = opcoes.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)), plano = F.simular(id, specs, { bandeja: quadro.bandeja, escalaVel: quadro.escalaVel });
+    const ctl = { opcoes, plano, host, parou: false, assentado: false, quadro: 0, timer: 0, observador: null, vistas: [], t0: 0, destruido: false, cam: quadro };
     ativo = ctl;
-    let cor = getComputedStyle(host).getPropertyValue('--dado-anel').trim() || '#deb34f';
-    const rgb = (() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = cor; const v = c.fillStyle; const m = /^#([0-9a-f]{6})$/i.exec(v); return m ? [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16) / 255) : [0.87, 0.7, 0.31]; })();
+    const cor = getComputedStyle(document.documentElement).getPropertyValue('--dado-anel').trim() || '#deb34f';
+    const rgb = (() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = cor; const m = /^#([0-9a-f]{6})$/i.exec(c.fillStyle); return m ? [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16) / 255) : [0.87, 0.7, 0.31]; })();
+    const pular = (e) => { if (e.type === 'keydown' && e.key !== 'Escape') return; ctl.parar(); }; // qualquer toque ou Esc leva os dados direto ao fim (sem bloquear o clique)
 
     function montar() {
       if (ctl.destruido) return;
@@ -148,7 +163,8 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
           const g = geo[specs[i].tipo], cel = new Float32Array(g.n); for (let k = 0; k < g.n; k++) cel[k] = d.rotulos[g.faceDoVertice[k]] - 1;
           return { spec: specs[i], g, cel: vbo(cel) };
         });
-        ctl.observador = new ResizeObserver(() => { ajustar(); desenhar(performance.now() - ctl.t0); }); ctl.observador.observe(host);
+        ctl.observador = new ResizeObserver(() => { ajustar(); desenhar(ctl.assentado ? plano.duracaoMs : performance.now() - ctl.t0); }); ctl.observador.observe(host);
+        document.addEventListener('pointerdown', pular, true); document.addEventListener('keydown', pular, true);
         ctl.t0 = performance.now(); ajustar(); desenhar(0);
         const loop = (agora) => { if (ctl.destruido || ctl.assentado) return; const ms = agora - ctl.t0; desenhar(ms); if (ms < plano.duracaoMs) ctl.quadro = requestAnimationFrame(loop); }; ctl.quadro = requestAnimationFrame(loop);
         ctl.timer = setTimeout(assentar, plano.duracaoMs + 30);
@@ -156,21 +172,21 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
     }
     function ajustar() {
       const w = host.clientWidth, h = host.clientHeight; if (w <= 0 || h <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2); const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(w * dpr), H = Math.round(h * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     }
     function desenhar(ms) {
       if (ctl.destruido || estado !== 'pronto' || host.clientWidth <= 0 || host.clientHeight <= 0) return;
-      const asp = host.clientWidth / host.clientHeight, cam = camera(plano, asp), VP = mult(perspectiva(FOV * Math.PI / 180, asp, 0.1, 200), olhar(cam.pos, [0, 0, 0], [0, 1, 0]));
+      const asp = host.clientWidth / host.clientHeight, cam = { pos: ctl.cam.pos }, VP = mult(perspectiva(FOV * Math.PI / 180, asp, 0.1, 400), olhar(cam.pos, [0, 0, 0], [0, 1, 0]));
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
       const poses = ctl.vistas.map((v, i) => pose(plano, i, ms)), identidade = [1, 0, 0, 0, 1, 0, 0, 0, 1];
       // sombras e anéis (planos no chão)
       gl.useProgram(progP); gl.disable(gl.CULL_FACE); gl.depthMask(false);
       gl.uniformMatrix4fv(gl.getUniformLocation(progP, 'uVP'), false, VP);
-      const desenharPlano = (g, M, cor, usaTex) => {
+      const desenharPlano = (g, M, corP, usaTex) => {
         atributo(progP, 'aPos', g.pos, 3); atributo(progP, 'aUv', g.uv, 2);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progP, 'uM'), false, M); gl.uniform4fv(gl.getUniformLocation(progP, 'uCor'), cor); gl.uniform1f(gl.getUniformLocation(progP, 'uTx'), usaTex ? 1 : 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progP, 'uM'), false, M); gl.uniform4fv(gl.getUniformLocation(progP, 'uCor'), corP); gl.uniform1f(gl.getUniformLocation(progP, 'uTx'), usaTex ? 1 : 0);
         if (usaTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, blobTex); gl.uniform1i(gl.getUniformLocation(progP, 'uTex'), 0); }
         gl.drawArrays(gl.TRIANGLES, 0, g.n);
       };
@@ -182,8 +198,8 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
       if (ctl.assentado) ctl.vistas.forEach((v, i) => { if (v.spec.valeu) desenharPlano(geo.anel, modelo(identidade, [poses[i].p[0], 0.004, poses[i].p[2]]), [rgb[0], rgb[1], rgb[2], 0.9], false); });
       // dados
       gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.useProgram(progD);
-      const U = (n) => gl.getUniformLocation(progD, n), s = Math.hypot(...SOL);
-      gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniform3f(U('uSol'), SOL[0] / s, SOL[1] / s, SOL[2] / s); gl.uniform3f(U('uCam'), cam.pos[0], cam.pos[1], cam.pos[2]);
+      const U = (n) => gl.getUniformLocation(progD, n), sl = Math.hypot(...SOL);
+      gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniform3f(U('uSol'), SOL[0] / sl, SOL[1] / sl, SOL[2] / sl); gl.uniform3f(U('uCam'), cam.pos[0], cam.pos[1], cam.pos[2]);
       const ordem = ctl.vistas.map((v, i) => i).sort((a, b) => Number(ctl.assentado && ctl.vistas[a].spec.apagado) - Number(ctl.assentado && ctl.vistas[b].spec.apagado));
       for (const i of ordem) {
         const v = ctl.vistas[i], R = rotMat(poses[i].q), alfa = ctl.assentado && v.spec.apagado ? OPAC_APAGADO : 1;
@@ -196,15 +212,18 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
     function assentar() {
       if (ctl.destruido || ctl.assentado) return;
       ctl.assentado = true; cancelAnimationFrame(ctl.quadro); desenhar(plano.duracaoMs);
-      if (opcoes.aoParar && !ctl.parou) { ctl.parou = true; ctl.espera = setTimeout(() => { if (!ctl.destruido && opcoes.aoParar) opcoes.aoParar(); }, opcoes.espera ?? 450); }
+      ctl.parou = true; ctl.espera = setTimeout(() => { if (!ctl.destruido && opcoes.aoParar) opcoes.aoParar(); }, opcoes.espera ?? 450);
+      ctl.saida = setTimeout(() => { if (ctl.destruido) return; palco.classList.add('saindo'); ctl.fim = setTimeout(() => ctl.destruir(), 700); }, opcoes.permanencia ?? PERMANENCIA);
     }
     ctl.parar = () => { if (ctl.assentado) return; clearTimeout(ctl.timer); assentar(); };
     ctl.redesenhar = () => { if (!ctl.destruido && estado === 'pronto') desenhar(ctl.assentado ? plano.duracaoMs : performance.now() - ctl.t0); };
     ctl.destruir = () => {
-      if (ctl.destruido) return; ctl.destruido = true; cancelAnimationFrame(ctl.quadro); clearTimeout(ctl.timer); clearTimeout(ctl.espera);
+      if (ctl.destruido) return; ctl.destruido = true; cancelAnimationFrame(ctl.quadro); clearTimeout(ctl.timer); clearTimeout(ctl.espera); clearTimeout(ctl.saida); clearTimeout(ctl.fim);
+      document.removeEventListener('pointerdown', pular, true); document.removeEventListener('keydown', pular, true);
       if (ctl.observador) ctl.observador.disconnect();
       ctl.vistas.forEach((v) => { if (gl && v.cel) gl.deleteBuffer(v.cel); }); ctl.vistas = [];
       if (canvas && canvas.parentNode === host) host.removeChild(canvas);
+      palco.remove();
       if (ativo === ctl) ativo = null;
     };
     carregarMascaras().then(montar, (e) => { ctl.destruir(); if (opcoes.aoPerder) opcoes.aoPerder(e); });
@@ -217,10 +236,11 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
     document.querySelectorAll('.d3-ctl [data-tema]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === t)));
     if (ativo) ativo.redesenhar();
   }
-  function definirAnimar(v) { cfg.animar = !!v; gravar(CHAVE_ANIM, v ? '1' : '0'); document.querySelectorAll('.d3-ctl .d3-anim').forEach((b) => b.setAttribute('aria-pressed', String(!!v))); }
+  function limpar() { if (ativo) ativo.destruir(); }
+  function definirAnimar(v) { if (!v) limpar(); cfg.animar = !!v; gravar(CHAVE_ANIM, v ? '1' : '0'); document.querySelectorAll('.d3-ctl .d3-anim').forEach((b) => b.setAttribute('aria-pressed', String(!!v))); }
   function controles() { // botões de tema (miniaturas do dado) e "animar", montados dentro da bandeja
     const el = document.createElement('div'); el.className = 'd3-ctl';
-    el.innerHTML = `<span class="d3-temas" role="group" aria-label="Cor dos dados">${Object.keys(CORES).map((t) => `<button type="button" data-tema="${t}" aria-pressed="${t === cfg.tema}" aria-label="Dados ${NOMES[t]}" title="${NOMES[t]}"><img src="${BASE}${MINIATURA[t]}" alt="" width="28" height="28" draggable="false"></button>`).join('')}</span><button type="button" class="d3-anim" aria-pressed="${cfg.animar}" title="Animar os dados ao rolar">Animar</button>`;
+    el.innerHTML = `<span class="d3-rot">Dados</span><span class="d3-temas" role="group" aria-label="Cor dos dados">${Object.keys(CORES).map((t) => `<button type="button" data-tema="${t}" aria-pressed="${t === cfg.tema}" aria-label="Dados ${NOMES[t]}" title="${NOMES[t]}"><img src="${BASE}${MINIATURA[t]}" alt="" width="28" height="28" draggable="false"></button>`).join('')}</span><button type="button" class="d3-anim" aria-pressed="${cfg.animar}" title="Animar os dados ao rolar">Animar</button>`;
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tema]'), a = e.target.closest('.d3-anim'); e.stopPropagation();
       if (t) definirTema(t.dataset.tema); else if (a) definirAnimar(!cfg.animar);
@@ -230,7 +250,7 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
   // pré-carrega as máscaras quando o navegador estiver ocioso, para a primeira rolagem não esperar
   (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { if (suportado()) carregarMascaras().catch(() => {}); });
   window.Dados3D = {
-    suportado, jogar, controles, definirTema, definirAnimar, carregarMascaras,
+    suportado, jogar, limpar, controles, definirTema, definirAnimar, carregarMascaras,
     get tema() { return cfg.tema; }, get animar() { return cfg.animar; },
     temas: Object.keys(CORES), cores: CORES, nomes: NOMES, base: BASE, arquivoMascara,
   };

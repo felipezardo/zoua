@@ -220,6 +220,6 @@ Corrigido:
 ## Visual do projeto de referência (oua-2e) e dados 3D
 - `css/fontes.css` e `css/oua.css` (carregados por último) aplicam fontes, papel texturizado, molduras e botões. Para voltar ao visual antigo, remova o `<link>` de `oua.css` nos dois `.html`.
 - Imagens, fontes e máscaras de dado ficam em `assets/oua/`.
-- `js/comum/dados-fisica.js`: física dos dados (sem dependências, roda também no Node). `js/comum/dados3d.js`: bandeja WebGL, temas Marfim/Obsidiana/Gondor, controles. O 3D só mostra: o resultado vem das regras e a física apenas o anima (os rótulos das faces são ajustados no fim).
+- `js/comum/dados-fisica.js`: física dos dados (sem dependências, roda também no Node). `js/comum/dados3d.js`: os dados rolam por uma camada em tela cheia (WebGL), que não bloqueia cliques; qualquer toque ou Esc leva ao fim. Skins (Marfim/Obsidiana/Gondor) e o interruptor de animação ficam no painel do botão de rolagens da barra (ícone do dado). O 3D só mostra: o resultado vem das regras e a física apenas o anima (os rótulos das faces são ajustados no fim).
 - Sem WebGL, com a animação desligada ou com "reduzir movimento", `rolagem.js` mostra os dados 2D como antes.
 - Teste novo: `tests/21-dados-3d.py`.

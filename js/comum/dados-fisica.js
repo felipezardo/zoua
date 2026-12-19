@@ -233,9 +233,10 @@
   }
 
   // ---------- simulação ----------
-  function simular(seedOuId, specs) {
+  // opcoes.bandeja = { meiaLargura, meiaProf } usa a área dada (ex.: a janela inteira); opcoes.escalaVel multiplica a força do arremesso
+  function simular(seedOuId, specs, opcoes = {}) {
     const seed = typeof seedOuId === 'string' ? semente(seedOuId) : seedOuId >>> 0;
-    const T = bandeja(specs);
+    const T = opcoes.bandeja ? { meiaLargura: opcoes.bandeja.meiaLargura, meiaProf: opcoes.bandeja.meiaProf } : bandeja(specs), esc = opcoes.escalaVel || 1;
     if (!specs.length) return { dados: [], quadros: 0, duracaoMs: 0, ...T };
     const L = lancamento(seed), postos = [];
     const corpos = specs.map((s, i) => {
@@ -243,7 +244,7 @@
       postos.push({ p: pos, raio });
       const a = u(SAL.ori), sa = Math.sqrt(1 - a), sb = Math.sqrt(a), ang1 = TAU * u(SAL.oriA), ang2 = TAU * u(SAL.oriB);
       const q = qNorm([sa * Math.sin(ang1), sa * Math.cos(ang1), sb * Math.sin(ang2), sb * Math.cos(ang2)]);
-      const vel = P.velMin + (P.velMax - P.velMin) * u(SAL.vel), lat = P.velLado * (2 * u(SAL.lado) - 1) + P.velDiagonal * L.diag;
+      const vel = (P.velMin + (P.velMax - P.velMin) * u(SAL.vel)) * esc, lat = (P.velLado * (2 * u(SAL.lado) - 1) + P.velDiagonal * L.diag) * esc;
       const v = L.origem === 'esq' ? [vel, 0, lat] : L.origem === 'dir' ? [-vel, 0, lat] : [lat, 0, L.profSinal * vel * P.razaoCentro];
       const altura = 2 * u(SAL.giroA) - 1, az = TAU * u(SAL.giroAz), anel = Math.sqrt(1 - altura * altura), mag = P.giroMin + (P.giroMax - P.giroMin) * u(SAL.giroM);
       const w = [mag * anel * Math.cos(az), mag * anel * Math.sin(az), mag * altura];
@@ -255,7 +256,7 @@
       if (n >= 7) s = (f[n - 4] * b.q[0] + f[n - 3] * b.q[1] + f[n - 2] * b.q[2] + f[n - 1] * b.q[3]) < 0 ? -1 : 1;
       f.push(b.p[0], b.p[1], b.p[2], s * b.q[0], s * b.q[1], s * b.q[2], s * b.q[3]);
     });
-    const maxPassos = Math.ceil(P.tempoMax * FPS) - 1, tarde = Math.round(P.tardeInicio * FPS), duro = Math.round(P.duroInicio * FPS), h = 1 / FPS / P.subpassos;
+    const maxPassos = Math.ceil((P.tempoMax + (esc > 1 ? 0.7 : 0)) * FPS) - 1, tarde = Math.round(P.tardeInicio * FPS), duro = Math.round(P.duroInicio * FPS), h = 1 / FPS / P.subpassos;
     let amort = P.amortLin, passos = 0, parados = 0; gravar();
     while (passos < maxPassos && parados < P.quadrosParado) {
       if (passos === tarde) amort = P.tardeAmort;

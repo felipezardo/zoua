@@ -17,6 +17,7 @@
       <div class="rede-feed-topo"><h3>Rolagens da mesa <span id="rede-feed-n"></span></h3><span><button type="button" id="rede-feed-limpar" class="link-btn" aria-label="Limpar rolagens">Limpar</button><button type="button" id="rede-feed-x" aria-label="Fechar rolagens da mesa">×</button></span></div>
       <ol id="rede-feed-lista" class="rede-feed-lista" aria-live="polite"></ol>
     </aside><div id="rede-toasts" class="rede-toasts" aria-live="polite"></div>`);
+  if (window.Dados3D) $('#rede-feed .rede-feed-topo').after(Dados3D.controles()); // skin e animação dos dados ficam aqui
   const bt = $('#rede-bt');
   // botão próprio para as rolagens da mesa (antes o ícone de sinal abria o feed e escondia a janela de conexão)
   const fbt = document.createElement('button');
@@ -70,8 +71,8 @@
     bt.dataset.estado = e; const pn = bt.querySelector('.rede-n'); pn.textContent = e === 'conectado' ? String(n + 1) : ''; pn.hidden = e !== 'conectado'; pn.classList.add('pessoas');
     const txt = e === 'conectado' ? `Sala ${Rede.sala}: ${n + 1} pessoa(s) conectada(s). Toque para ver a sala` : e === 'conectando' ? 'Conectando à sala…' : 'Conectar a uma sala da mesa';
     bt.title = txt; bt.setAttribute('aria-label', txt);
-    fbt.hidden = e === 'desconectado' && !U.feed.length; const fn = fbt.querySelector('.rede-n'); fn.textContent = U.naoLidas ? String(U.naoLidas) : ''; fn.hidden = !U.naoLidas;
-    const ft = U.naoLidas ? `Rolagens da mesa (${U.naoLidas} novas)` : 'Rolagens da mesa'; fbt.title = ft; fbt.setAttribute('aria-label', ft);
+    fbt.hidden = !window.Dados3D && e === 'desconectado' && !U.feed.length; // com dados 3D o botão fica sempre à mão: as opções dos dados moram no painel const fn = fbt.querySelector('.rede-n'); fn.textContent = U.naoLidas ? String(U.naoLidas) : ''; fn.hidden = !U.naoLidas;
+    const ft = U.naoLidas ? `Rolagens da mesa (${U.naoLidas} novas)` : (window.Dados3D ? 'Rolagens e dados' : 'Rolagens da mesa'); fbt.title = ft; fbt.setAttribute('aria-label', ft);
   }
   fbt.onclick = () => abrirFeed();
   if (bt) bt.onclick = () => abrirConexao();
