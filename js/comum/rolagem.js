@@ -12,7 +12,7 @@
   const MASC = new URL('assets/oua/dados/', document.baseURI).href; // absoluta: url() em variável CSS é relativa ao .css, não à página
   const mascaraFacanha = (v) => `${MASC}feat-die-mask-${v <= 10 ? v : v === 11 ? 'G' : 'Eye'}.webp`;
   const mascaraSucesso = (v) => `${MASC}success-die-mask-${v}.webp`;
-  const tile = (tipo, v, cls, i) => `<span class="dado ${tipo === 'f' ? 'dado-f' : 'dado-s'} ${cls}" style="--i:${i};--m:url('${tipo === 'f' ? mascaraFacanha(v) : mascaraSucesso(v)}')"><i class="d-corpo"></i><i class="d-tinta"></i></span>`;
+  const tile = (tipo, v, cls, i) => `<span class="dado ${tipo === 'f' ? 'dado-f' : 'dado-s'} ${cls}" data-t="${tipo}" data-v="${v}" style="--i:${i};--m:url('${tipo === 'f' ? mascaraFacanha(v) : mascaraSucesso(v)}')"><i class="d-corpo"></i><i class="d-tinta"></i></span>`;
 
   function tilesFacanha(r, mini) {
     const usado = r.f.indexOf(r.fac);

@@ -61,6 +61,10 @@ h3{font-family:var(--titulo);font-weight:600;letter-spacing:.03em;color:var(--ti
 
 /* avisos que pedem uma decisão (esquivar, Proteção, ataque) ficam sempre acima do painel de Rolagem */
 .ataque-fila{z-index:40}
+.atq-acoes{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
+.atq-acoes button,.atq-card>button{flex:1 1 8rem;min-height:2.6rem;padding:.5rem .7rem;font:700 .74rem/1.2 var(--ui);letter-spacing:.06em;text-transform:uppercase;background:var(--tinta);color:#fff;border:1px solid var(--tinta);cursor:pointer}
+.atq-acoes button[data-esq=nao]{background:transparent;color:var(--tinta)}
+@media (max-width:760px){.ataque-fila{top:6.4rem;left:.5rem;right:.5rem;width:auto}}
 
 /* ---------- botões ---------- */
 button,.btn,input[type=file]::file-selector-button{font-family:var(--ui)}
@@ -130,6 +134,19 @@ dialog::backdrop{background:var(--veu)}
   .barra .abas button,.abas button{font-size:.6rem;letter-spacing:.015em;padding-left:.2rem;padding-right:.2rem}
   input[placeholder^="Buscar"]{width:100%;max-width:none}
 }
+/* telas de toque: áreas de toque maiores nos controles pequenos (o visual no computador não muda) */
+@media (pointer:coarse){
+  select,.campo input:not([type=checkbox]):not([type=radio]){min-height:2.4rem}
+  input[type=checkbox],input[type=radio]{width:1.45rem;height:1.45rem}
+  .pericias li{grid-template-columns:1.7rem 1fr auto}
+  .nome-rolar{min-height:2.2rem;display:inline-flex;align-items:center}
+  .btn-info,.saber{min-width:2.3rem;min-height:2.3rem}
+  .atacar,select.mao{min-height:2.5rem}
+  summary{min-height:2.4rem;display:list-item;padding-block:.4rem}
+  .abas button{min-height:2.6rem}
+  .r-topo button,.rede-feed-topo button{min-width:2.5rem;min-height:2.5rem}
+  .progresso button,.duplo button{min-height:2.4rem}
+}
 @media (max-width:520px){.criacao{grid-template-columns:1fr}.criacao>*{grid-column:1/-1}}
 @media (max-width:380px){.barra .abas button,.abas button{font-size:.54rem;letter-spacing:0;padding-left:.1rem;padding-right:.1rem}}
 /* ---------- losangos dos atributos (moldura do livro em imagem) ---------- */
@@ -181,6 +198,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .dado-s .d-corpo{clip-path:inset(6%)}
 .dado .d-tinta{background:var(--dado-tinta);-webkit-mask:var(--m) center/90% 90% no-repeat;mask:var(--m) center/90% 90% no-repeat}
 .dado.dado.runa,.dado.dado.olho,.dado.dado.seis{background:none}
+/* entrada só com fade: o giro antigo (transform) sobre camadas com máscara deixava a tinta em branco no celular */
+@keyframes dado-surge{from{opacity:0}to{opacity:1}}
+.dado{animation:dado-surge .35s ease both;animation-delay:calc(var(--i,0)*70ms)}
+.dado:hover{transform:none}
 .dado.usado{outline:0}
 .dado.usado::after{content:"";position:absolute;inset:-3px;border:2px solid var(--dado-anel);border-radius:50%!important;pointer-events:none}
 .dado.dado-s.usado::after{border-radius:0!important}

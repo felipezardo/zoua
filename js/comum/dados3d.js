@@ -20,15 +20,39 @@
   html.dataset.dadosTema = cfg.tema;
 
   // ---------- máscaras e texturas ----------
-  const mascaras = new Map(); let carga = null;
+  const mascaras = new Map(); let carga = null, carregadas = false;
   const arquivoMascara = (tipo, r) => (tipo === 'facanha' ? `feat-die-mask-${r <= 10 ? r : r === 11 ? 'G' : 'Eye'}.webp` : `success-die-mask-${r}.webp`);
   const todasMascaras = () => [...Array.from({ length: 12 }, (_, i) => arquivoMascara('facanha', i + 1)), ...Array.from({ length: 6 }, (_, i) => arquivoMascara('sucesso', i + 1))];
+  // cada máscara tenta até 3 vezes (rede de celular falha); só então desiste
+  const carregarUma = (nome, tent = 0) => new Promise((ok, erro) => {
+    const im = new Image();
+    im.onload = () => { mascaras.set(nome, im); ok(); };
+    im.onerror = () => { if (tent < 2) setTimeout(() => carregarUma(nome, tent + 1).then(ok, erro), 600 * (tent + 1)); else erro(new Error('máscara: ' + nome)); };
+    im.src = BASE + nome + (tent ? `?r=${tent}` : '');
+  });
   function carregarMascaras() {
     if (carga) return carga;
-    carga = Promise.all(todasMascaras().map((nome) => new Promise((ok, erro) => { const im = new Image(); im.onload = () => { mascaras.set(nome, im); ok(); }; im.onerror = () => erro(new Error('máscara: ' + nome)); im.src = BASE + nome; })))
-      .catch((e) => { carga = null; throw e; });
+    carga = Promise.all(todasMascaras().map((n) => carregarUma(n))).then(() => { carregadas = true; corrigirTiles(); }).catch((e) => { carga = null; throw e; });
     return carga;
   }
+  // Tiles 2D: a tinta usa a máscara como imagem EMBUTIDA (data URL), que não depende de baixar nada na hora de pintar.
+  // Evita o dado "em branco" que aparecia no celular quando o arquivo terminava de carregar no meio da animação.
+  const dataURLs = new Map();
+  function mascaraURL(tipo, v) {
+    const nome = arquivoMascara(tipo, v), im = mascaras.get(nome); if (!im) return null;
+    let u = dataURLs.get(nome);
+    if (!u) { const c = document.createElement('canvas'); c.width = c.height = CEL; c.getContext('2d').drawImage(im, 0, 0, CEL, CEL); u = c.toDataURL('image/png'); dataURLs.set(nome, u); }
+    return u;
+  }
+  function corrigirTiles(raiz = document) {
+    if (!carregadas) return;
+    raiz.querySelectorAll('.dado[data-v]:not([data-m])').forEach((el) => {
+      const u = mascaraURL(el.dataset.t === 'f' ? 'facanha' : 'sucesso', Number(el.dataset.v));
+      if (u) { el.style.setProperty('--m', `url(${u})`); el.dataset.m = '1'; }
+    });
+  }
+  const agendarTiles = () => { if (carregadas) corrigirTiles(); else carregarMascaras().catch(() => {}); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && ((n.matches && n.matches('.dado')) || (n.querySelector && n.querySelector('.dado')))) { agendarTiles(); return; } }).observe(document.documentElement, { childList: true, subtree: true });
   function atlas(tipo, tema) { // 4×4 células de 256 px: célula = rótulo − 1
     const c = document.createElement('canvas'); c.width = c.height = CEL * GRADE; const g = c.getContext('2d'), cor = CORES[tema], n = tipo === 'facanha' ? 12 : 6;
     const tinta = document.createElement('canvas'); tinta.width = tinta.height = CEL; const gt = tinta.getContext('2d');
@@ -250,7 +274,7 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
   // pré-carrega as máscaras quando o navegador estiver ocioso, para a primeira rolagem não esperar
   (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => carregarMascaras().catch(() => {})); // só imagens: o contexto WebGL é criado na primeira rolagem, nunca ao abrir a página
   window.Dados3D = {
-    suportado, jogar, limpar, controles, definirTema, definirAnimar, carregarMascaras,
+    suportado, jogar, limpar, controles, corrigirTiles, definirTema, definirAnimar, carregarMascaras,
     get tema() { return cfg.tema; }, get animar() { return cfg.animar; },
     temas: Object.keys(CORES), cores: CORES, nomes: NOMES, base: BASE, arquivoMascara,
   };

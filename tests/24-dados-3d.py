@@ -104,5 +104,19 @@ with sync_playwright() as pw:
     assert pg3.locator('.d3-palco').count() == 0 and pg3.locator('.res-card .dado').count() == 6
     print('sem WebGL: ok')
 
+    # 9) dado 2D do tema azul nunca fica "em branco": o 1º download da máscara do 6 falha e ainda assim a tinta aparece (nova tentativa + máscara embutida)
+    ctx4 = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    ctx4.add_init_script("localStorage.setItem('um-anel-dados-tema','gondor');localStorage.setItem('um-anel-dados-anim','0')")
+    queda = {'n': 0}
+    def derruba(route):
+        if 'success-die-mask-6.webp' in route.request.url and queda['n'] == 0: queda['n'] += 1; return route.abort()
+        route.continue_()
+    ctx4.route('**/*', derruba)
+    pg4, erros4 = abrir(ctx4)
+    pg4.evaluate("mostrarRolagem({nome:'T',grau:'Sucesso',ok:true,total:15,na:14,icones:1,f:[5],fac:5,suc:[1,3,6,5],exausto:false,runa:false,olho:false,bonus:0,chips:[]},'#r-res',false)")
+    pg4.wait_for_function("[...document.querySelectorAll('.res-card .dado-s')].length === 4 && [...document.querySelectorAll('.res-card .dado-s')].every((e) => e.dataset.m === '1')", timeout=12000)
+    print('máscara do 6 após falha de rede: ok (tentativas de queda:', queda['n'], ')')
+    erros += erros4
+
     print(erros + erros2 + erros3)
     b.close()

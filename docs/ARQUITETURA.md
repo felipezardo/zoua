@@ -85,4 +85,4 @@ O canvas do visor só mostraria o primeiro quadro de um GIF, então `visor.js` p
 - Sem WebGL, com a animação desligada ou com "reduzir movimento", `rolagem.js` mostra só os dados 2D (corpo e tinta do mesmo tema).
 - Skin (Marfim, Obsidiana, Gondor) e o interruptor de animação ficam no painel de rolagens da barra (`RedeUI`), gravados em `localStorage` (`um-anel-dados-tema`, `um-anel-dados-anim`).
 - Imagens, fontes e máscaras de face vêm de `assets/oua/`; os rostos individuais de adversários, de `assets/adv/rosto-livro-*.png` (`ROSTO_PROPRIO` em `arte.js`).
-
+- Os dados 2D (histórico, cartão de resultado, feed) usam a máscara de cada face como imagem embutida (`Dados3D.corrigirTiles`, `data-m`), com nova tentativa se o download falhar, e entram só com fade. Antes, no celular, a tinta de um dado podia ficar em branco quando a máscara terminava de carregar no meio da animação de giro.
