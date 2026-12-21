@@ -261,10 +261,13 @@ vec3 h=normalize(uSol+normalize(uCam-vP));c+=vec3(0.05)*pow(max(dot(n,h),0.0),28
     if (ativo) ativo.redesenhar();
   }
   function limpar() { if (ativo) ativo.destruir(); }
-  function definirAnimar(v) { if (!v) limpar(); cfg.animar = !!v; gravar(CHAVE_ANIM, v ? '1' : '0'); document.querySelectorAll('.d3-ctl .d3-anim').forEach((b) => b.setAttribute('aria-pressed', String(!!v))); }
+  function definirAnimar(v) {
+    if (!v) limpar(); cfg.animar = !!v; gravar(CHAVE_ANIM, v ? '1' : '0');
+    document.querySelectorAll('.d3-ctl .d3-anim').forEach((b) => { b.setAttribute('aria-checked', String(!!v)); b.querySelector('b').textContent = v ? 'Ligada' : 'Desligada'; });
+  }
   function controles() { // botões de tema (miniaturas do dado) e "animar", montados dentro da bandeja
     const el = document.createElement('div'); el.className = 'd3-ctl';
-    el.innerHTML = `<span class="d3-rot">Dados</span><span class="d3-temas" role="group" aria-label="Cor dos dados">${Object.keys(CORES).map((t) => `<button type="button" data-tema="${t}" aria-pressed="${t === cfg.tema}" aria-label="Dados ${NOMES[t]}" title="${NOMES[t]}"><img src="${BASE}${MINIATURA[t]}" alt="" width="28" height="28" draggable="false"></button>`).join('')}</span><button type="button" class="d3-anim" aria-pressed="${cfg.animar}" title="Animar os dados ao rolar">Animar</button>`;
+    el.innerHTML = `<span class="d3-rot">Dados</span><span class="d3-temas" role="group" aria-label="Cor dos dados">${Object.keys(CORES).map((t) => `<button type="button" data-tema="${t}" aria-pressed="${t === cfg.tema}" aria-label="Dados ${NOMES[t]}" title="${NOMES[t]}"><img src="${BASE}${MINIATURA[t]}" alt="" width="28" height="28" draggable="false"></button>`).join('')}</span><button type="button" class="d3-anim" role="switch" aria-checked="${cfg.animar}" title="Os dados rolam pela tela ao fazer uma rolagem">Animação <b>${cfg.animar ? 'Ligada' : 'Desligada'}</b></button>`;
     el.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tema]'), a = e.target.closest('.d3-anim'); e.stopPropagation();
       if (t) definirTema(t.dataset.tema); else if (a) definirAnimar(!cfg.animar);

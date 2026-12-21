@@ -12,6 +12,7 @@
   --corpo:'NewBaskerville','Times New Roman',serif;
   --ui:'FuturaStandIn','Jost','Helvetica Neue',Arial,sans-serif;
   --textura-papel:url(../assets/oua/img/tor-page-background.webp);
+  --rotulo:var(--borda-tor);--tinta-fill:var(--tinta);
   --filete:1px solid var(--borda-tor);--duplo:2px solid var(--borda-tor);
   --pagina-fundo:url(../assets/oua/img/product-background-gradient-the-one-ring-light.webp);
   --papel-topo:url(../assets/oua/img/body-top-bg-no-banner-rev.webp);
@@ -49,13 +50,14 @@ h3{font-family:var(--titulo);font-weight:600;letter-spacing:.03em;color:var(--ti
 .ficha .card-adv h3,.ficha .bib-item h3,.ficha .cena-fila h3,.ficha .atq-card h3,.ficha dialog h3,.ficha .res-card h3{font-family:var(--titulo);font-weight:600;text-transform:none;letter-spacing:.03em;font-size:1.05rem}
 .nome{font-family:var(--ui);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
 .nome input{font:400 1.9rem var(--fonte-aniron);letter-spacing:.05em;color:var(--texto);border:1px solid var(--borda-tor);background:var(--campo)}
-.campo{font-family:var(--ui);font-weight:600;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--borda-tor)}
-:root[data-theme="dark"] .campo{color:var(--linha);filter:none;color:#d0baa1}
+.campo{font-family:var(--ui);font-weight:600;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--rotulo)}
+:root[data-theme="dark"] .campo{color:var(--rotulo)}
 .campo output,.campo .saida,.campo input,.campo select,.campo textarea{font-family:var(--corpo);font-weight:400;font-size:1rem;letter-spacing:0;text-transform:none;color:var(--texto)}
-.cab{font-family:var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--borda-tor)}
+.cab{font-family:var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--rotulo)}
 .pericias li{font-family:var(--corpo);font-size:.98rem;font-weight:400}
 .losango{font-family:var(--ui);font-weight:600;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texto)}
-.d input,.d output{font-family:var(--fonte-aniron);font-weight:400}
+/* números dos losangos: sem o espaçamento/caixa alta herdados do rótulo e com a compensação das métricas da Aniron (medido: o traço do número fica centrado no losango, em ±0,3 px) */
+.d input,.d output{font-family:var(--fonte-aniron);font-weight:400;letter-spacing:0;text-transform:none;transform:translate(.1rem,-.14rem)}
 .nota{font-family:var(--corpo)}
 .nota{opacity:.85}
 
@@ -178,14 +180,16 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .d3-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 /* opções dos dados: linha dentro do painel de rolagens da barra */
 .d3-ctl{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.45rem .7rem;border-bottom:1px solid var(--linha)}
-.d3-rot{font:700 .68rem var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--borda-tor)}
+.d3-rot{font:700 .68rem var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--rotulo)}
 .d3-temas{display:inline-flex;gap:.25rem}
 .d3-ctl button{display:grid;place-items:center;min-height:0;padding:0;background:rgba(254,253,245,.6);border:1px solid var(--tinta);color:var(--tinta)}
 .d3-temas button{width:2.1rem;height:2.1rem}
 .d3-temas img{width:1.7rem;height:1.7rem;object-fit:contain}
 .d3-temas button[aria-pressed="true"]{outline:2px solid var(--tinta);outline-offset:1px}
-.d3-anim{height:2.1rem;margin-left:auto;padding:0 .7rem!important;font:700 .68rem var(--ui);letter-spacing:.08em;text-transform:uppercase}
-.d3-anim[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.d3-anim{display:inline-flex!important;align-items:center;gap:.4rem;height:2.1rem;margin-left:auto;padding:0 .7rem!important;font:700 .68rem var(--ui);letter-spacing:.08em;text-transform:uppercase}
+.d3-anim b{font:inherit;padding:.1rem .4rem;border:1px solid currentColor}
+.d3-anim[aria-checked="true"]{background:var(--tinta);color:#fff}
+.d3-anim[aria-checked="false"]{background:transparent;color:var(--tinta)}
 .res-card.aguardando{opacity:0;max-height:0;overflow:hidden;margin:0;padding:0;border-width:0;pointer-events:none}
 @media print{.d3-palco{display:none}}
 
@@ -209,3 +213,57 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .dado.zero>span{text-decoration:none}
 .bandeja.mini .dado{width:1.9rem;height:1.9rem;min-width:0;border:0;filter:none}
 .bandeja.mini .dado-f{width:2.1rem;height:2.1rem}
+
+/* ---------- boas práticas de UI/UX ---------- */
+/* foco visível e consistente para quem usa teclado */
+button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible,select:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+/* campos com 16 px ou mais em telas de toque: o Safari do iPhone dá zoom ao focar abaixo disso */
+@media (pointer:coarse){select,input:not([type=checkbox]):not([type=radio]),textarea{font-size:max(16px,1rem)!important}}
+/* quem pede menos movimento não vê giro nem fade dos dados */
+@media (prefers-reduced-motion:reduce){.dado{animation:none}.d3-palco{transition:none}}
+/* enquanto os dados rolam, o painel avisa o que está acontecendo (e como pular) */
+#r-res:has(.res-card.aguardando)::before,#s-res:has(.res-card.aguardando)::before{content:"Rolando os dados… toque na tela para pular";display:block;padding:.7rem .2rem;font:italic 400 .95rem var(--corpo);color:var(--rotulo)}
+
+/* ---------- tema escuro: preenchimentos vermelhos mais fundos, para o texto branco passar no contraste AA (≥ 4,5:1) ----------
+   Gerado das regras que já usavam background:var(--tinta) e conferido nas telas (só entram seletores cujos elementos realmente aparecem com esse preenchimento). */
+:root[data-theme="dark"]{--tinta-fill:#a5433a;--rotulo:#d0baa1}
+:root[data-theme="dark"] #abrir-exp,
+:root[data-theme="dark"] #dlg-rede button,
+:root[data-theme="dark"] #exp-ok,
+:root[data-theme="dark"] #exp-zerar,
+:root[data-theme="dark"] #jornada-gm .mapa-barra button[aria-checked="true"],
+:root[data-theme="dark"] #prot,
+:root[data-theme="dark"] #proximo,
+:root[data-theme="dark"] .atacar,
+:root[data-theme="dark"] .atacar-sar,
+:root[data-theme="dark"] .atq-acoes button,
+:root[data-theme="dark"] .mapa-barra button[aria-checked="true"],
+:root[data-theme="dark"] .mapa-barra button[aria-pressed="true"],
+:root[data-theme="dark"] .s-botoes button,
+:root[data-theme="dark"] .s-linha button,
+:root[data-theme="dark"] .visor-ferr button.on{background:var(--tinta-fill)}
+:root[data-theme="dark"] .barra .menu-itens button:hover,
+:root[data-theme="dark"] .btn-info:hover,
+:root[data-theme="dark"] .mapa-barra button[aria-checked="true"]:hover{background:var(--tinta-fill)}
+@media (hover:hover){
+:root[data-theme="dark"] .mus-add button:not(:disabled):hover,
+:root[data-theme="dark"] .btn-arq:hover,
+:root[data-theme="dark"] .visor-ferr button:not(.on):hover,
+:root[data-theme="dark"] .saber:hover{background:var(--tinta-fill)}
+}
+:root[data-theme="dark"] .d3-anim[aria-checked="true"]{background:var(--tinta-fill)}
+/* mais botões da Mesa e diálogos (conferidos nas telas) */
+:root[data-theme="dark"] #abrir-chamado,
+:root[data-theme="dark"] .tracker button,
+:root[data-theme="dark"] .tk-badges i,
+:root[data-theme="dark"] #cena-proj,
+:root[data-theme="dark"] .tab-rolar button,
+:root[data-theme="dark"] .tab-locais button.on,
+:root[data-theme="dark"] .chip-cat.on,
+:root[data-theme="dark"] .ch-acoes button:not(.sec),
+:root[data-theme="dark"] .rapido button:not(.sec),
+:root[data-theme="dark"] .cond-btn[aria-pressed="false"]{background:var(--tinta-fill)}
+:root[data-theme="dark"] button.sec.perigo{color:#f0a198;border-color:#f0a198}
+:root[data-theme="dark"] .mesa-topo .acoes button:not(.sec){background:var(--tinta-fill)}
+:root[data-theme="dark"] .d3-ctl button{background:rgba(255,255,255,.07)}
+:root[data-theme="dark"] .d3-anim[aria-checked="true"]{background:var(--tinta-fill)}
