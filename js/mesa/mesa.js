@@ -589,9 +589,11 @@ document.addEventListener('drop', (e) => {
   if (!al) return; e.preventDefault(); const [tp, id] = (e.dataTransfer.getData('text/plain') || '').split(':'); moverToken(tp, id, al);
 });
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-tk]')) { e.preventDefault(); const [tp, id] = e.target.dataset.tk.split(':'); abrirToken(tp, id); } });
+const PAINEIS_FIXOS = ['dlg-token', 'dlg-adv', 'dlg-ficha', 'dlg-criar'];
 document.addEventListener('click', (e) => {
   const t = e.target;
-  if (t.tagName === 'DIALOG') { t.close(); return; }
+  // painéis de trabalho não fecham por clique no fundo (um toque fora no meio do combate perdia o que se fazia); fecham pelo × ou por "Fechar"
+  if (t.tagName === 'DIALOG') { if (!PAINEIS_FIXOS.includes(t.id)) t.close(); return; }
   const fechar = t.closest('[data-fechar]'); if (fechar) { fechar.closest('dialog').close(); return; }
   const step = t.closest('[data-step]'); if (step) { const [tp, id, campo, d] = step.dataset.step.split(':'), en = entidade(tp, id); if (en) definir(tp, id, campo, en[campo] + Number(d)); return; }
   const ex = t.closest('[data-efeito-x]'); if (ex) { const [id, k] = ex.dataset.efeitoX.split(':'), h = mesa.herois[id]; if (h) { tirarEfeito(h, k); registrar(`${h.nome}: efeito removido.`); salvar(); render(); } return; }

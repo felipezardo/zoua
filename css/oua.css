@@ -267,3 +267,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 :root[data-theme="dark"] .mesa-topo .acoes button:not(.sec){background:var(--tinta-fill)}
 :root[data-theme="dark"] .d3-ctl button{background:rgba(255,255,255,.07)}
 :root[data-theme="dark"] .d3-anim[aria-checked="true"]{background:var(--tinta-fill)}
+
+/* × no topo dos painéis fixos da Mesa (fica à vista ao rolar e não ocupa espaço) */
+.dlg-topo{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:5;overflow:visible}
+.dlg-topo .dlg-x{width:2.4rem;height:2.4rem;margin:.1rem 0 0;padding:0;display:grid;place-items:center;font:400 1.5rem/1 var(--ui);background:var(--papel);color:var(--tinta);border:1px solid var(--tinta);cursor:pointer}
+@media (hover:hover){.dlg-topo .dlg-x:hover{background:var(--tinta);color:#fff}}
+:root[data-theme="dark"] .dlg-topo .dlg-x:hover{background:var(--tinta-fill)}
